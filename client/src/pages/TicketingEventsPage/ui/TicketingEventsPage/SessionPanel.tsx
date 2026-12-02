@@ -32,6 +32,14 @@ const SessionActions = memo(({ session, onPublish, onChangeStatus }: SessionActi
             {(status === 'ON_SALE' || status === 'PAUSED') && (
                 <Button theme={ButtonTheme.OUTLINE_RED} onClick={() => onChangeStatus(id, 'CLOSED')}>{t('Закрыть продажу')}</Button>
             )}
+            {(status === 'ON_SALE' || status === 'PAUSED' || status === 'CLOSED') && (
+                <ConfirmButton
+                    label={t('Отменить сеанс')}
+                    question={t('Отменить сеанс? Продажа и вход закроются навсегда. Деньги покупателям возвращаются отдельно, по каждому заказу.')}
+                    confirmLabel={t('Да, отменить сеанс')}
+                    onConfirm={() => onChangeStatus(id, 'CANCELLED')}
+                />
+            )}
         </div>
     );
 });
@@ -55,6 +63,8 @@ interface SessionPanelProps extends SessionActionsProps {
     session: SessionDetail;
     onEdit: (sessionId: number, changes: SessionChanges) => Promise<boolean>;
     onDelete: (sessionId: number) => void;
+    // Перечитать сеанс: после возврата меняются его места.
+    onRefresh: (sessionId: number) => void;
 }
 
 type SessionManageProps = Pick<SessionPanelProps, 'session' | 'onEdit' | 'onDelete'>;
@@ -77,7 +87,8 @@ const SessionManage = memo(({ session, onEdit, onDelete }: SessionManageProps) =
     );
 });
 
-export const SessionPanel = memo(({ session, onPublish, onChangeStatus, onEdit, onDelete }: SessionPanelProps) => {
+export const SessionPanel = memo((props: SessionPanelProps) => {
+    const { session, onPublish, onChangeStatus, onEdit, onDelete, onRefresh } = props;
     const { t } = useTranslation();
     const seatStates = useMemo(
         () => Object.fromEntries(session.seats.map((seat) => [seat.seatId, seat.status])) as Record<number, SeatState>,
@@ -107,7 +118,7 @@ export const SessionPanel = memo(({ session, onPublish, onChangeStatus, onEdit, 
                 seatStates={hasInventory ? seatStates : undefined}
             />
             <SessionActions session={session} onPublish={onPublish} onChangeStatus={onChangeStatus} />
-            {hasInventory && <SessionBuyers sessionId={session.id} currency={session.currency} refreshKey={soldSeatsKey} />}
+            {hasInventory && <SessionBuyers sessionId={session.id} currency={session.currency} refreshKey={soldSeatsKey} onChanged={onRefresh} />}
             <SessionManage session={session} onEdit={onEdit} onDelete={onDelete} />
         </section>
     );

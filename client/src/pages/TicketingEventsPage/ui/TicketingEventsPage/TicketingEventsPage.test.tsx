@@ -5,6 +5,7 @@ import { createReduxStore, ReduxStoreWithManager, StateSchema } from '@/app/prov
 import { RoleKey } from '@/entities/Role';
 import { $apiPrivate } from '@/shared/api/api';
 import TicketingEventsPage from './TicketingEventsPage';
+import { canRefundOrder, isRefundable } from './OrderRefund';
 import { summarizePaid } from './SessionBuyers';
 import type { SessionDetail, SessionOrder, TicketEvent } from './ticketingEventsApi';
 import { buildSessionChanges } from './SessionEditForm';
@@ -72,17 +73,19 @@ const paidOrder: SessionOrder = {
     buyerEmail: 'anna@example.com',
     buyerPhone: null,
     totalCents: 9000,
+    refundedCents: 0,
+    refunds: [],
     currency: 'EUR',
     createdAt: '2027-02-01T10:00:00.000Z',
     paidAt: '2027-02-01T10:02:00.000Z',
     items: [
-        { sectionLabel: '', rowLabel: '1', seatLabel: '1', categoryName: 'VIP', priceCents: 4500, ticket: { shortCode: 'K7Q2M9XA', status: 'VALID' } },
-        { sectionLabel: 'Балкон', rowLabel: '2', seatLabel: '5', categoryName: 'VIP', priceCents: 4500, ticket: { shortCode: 'B3D8W1ZT', status: 'USED' } },
+        { id: 101, status: 'ACTIVE', sectionLabel: '', rowLabel: '1', seatLabel: '1', categoryName: 'VIP', priceCents: 4500, ticket: { shortCode: 'K7Q2M9XA', status: 'VALID' } },
+        { id: 102, status: 'ACTIVE', sectionLabel: 'Балкон', rowLabel: '2', seatLabel: '5', categoryName: 'VIP', priceCents: 4500, ticket: { shortCode: 'B3D8W1ZT', status: 'USED' } },
     ],
 };
 const pendingOrder: SessionOrder = {
     ...paidOrder, id: 12, number: 'T-PEND0001', status: 'PENDING_PAYMENT', buyerName: 'Пётр Иванов', buyerEmail: 'petr@example.com', paidAt: null,
-    totalCents: 4500, items: [{ sectionLabel: '', rowLabel: '3', seatLabel: '7', categoryName: 'VIP', priceCents: 4500, ticket: null }],
+    totalCents: 4500, items: [{ id: 103, status: 'ACTIVE', sectionLabel: '', rowLabel: '3', seatLabel: '7', categoryName: 'VIP', priceCents: 4500, ticket: null }],
 };
 const respond = (url: string) => {
     if (url.endsWith('/orders')) return { items: [paidOrder, pendingOrder] };
@@ -336,6 +339,13 @@ test('the paid summary counts only paid orders', () => {
     const summary = summarizePaid([paidOrder, pendingOrder]);
     expect([summary.paid.length, summary.other.length, summary.tickets, summary.totalCents]).toEqual([1, 1, 2, 9000]);
     expect(summarizePaid([]).tickets).toBe(0);
+
+    const partly: SessionOrder = {
+        ...paidOrder, status: 'PARTIALLY_REFUNDED', refundedCents: 4500,
+        items: [paidOrder.items[0], { ...paidOrder.items[1], status: 'REFUNDED' }],
+    };
+    const afterRefund = summarizePaid([partly, { ...paidOrder, id: 13, status: 'REFUNDED', refundedCents: 9000 }]);
+    expect([afterRefund.paid.length, afterRefund.other.length, afterRefund.tickets, afterRefund.totalCents]).toEqual([1, 1, 1, 4500]);
 });
 
 test('renaming an event refreshes the title in the open session panel', async () => {
@@ -349,4 +359,82 @@ test('renaming an event refreshes the title in the open session panel', async ()
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
     expect(await screen.findByRole('heading', { name: 'Летний концерт' })).toBeInTheDocument();
+});
+
+const openRefundForm = async () => {
+    await openOnSaleSession();
+    await screen.findByText('Anna de Vries');
+    fireEvent.click(screen.getByRole('button', { name: 'Оформить возврат' }));
+    return screen.getByRole('group', { name: 'Возврат по заказу' });
+};
+
+const confirmRefund = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Вернуть деньги' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Да, вернуть' }));
+};
+
+test('a refund offers every seat that can be returned and never a used ticket', async () => {
+    const form = await openRefundForm();
+    const boxes = [...form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+
+    expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([[true, false], [false, true]]);
+    expect(form).toHaveTextContent('по билету уже прошли — вернуть нельзя');
+    expect(isRefundable(paidOrder.items[0])).toBe(true);
+    expect(isRefundable(paidOrder.items[1])).toBe(false);
+    expect(canRefundOrder(pendingOrder)).toBe(false);
+});
+
+test('a refund needs a reason and a second click, then sends the chosen seats', async () => {
+    await openRefundForm();
+    expect(screen.getByRole('button', { name: 'Вернуть деньги' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Причина возврата'), { target: { value: ' Гость не придёт ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Вернуть деньги' }));
+    expect(postMock).not.toHaveBeenCalledWith('/ticketing/admin/orders/11/refunds', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Да, вернуть' }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/ticketing/admin/orders/11/refunds', { itemIds: [101], reason: 'Гость не придёт' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Возврат по заказу' })).not.toBeInTheDocument());
+    expect(getMock.mock.calls.filter(([url]) => String(url).endsWith('/sessions/7/orders')).length).toBeGreaterThanOrEqual(2);
+});
+
+test('a refund refused by the server is explained and the form stays open', async () => {
+    await openRefundForm();
+    postMock.mockImplementation(() => rejectWith('TICKET_USED'));
+    fireEvent.change(screen.getByLabelText('Причина возврата'), { target: { value: 'Отмена' } });
+
+    confirmRefund();
+
+    expect(await screen.findByText('По одному из билетов уже прошли на вход: его вернуть нельзя.')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Возврат по заказу' })).toBeInTheDocument();
+});
+
+test('an unfinished refund says the money was not returned and can be retried', async () => {
+    const withFailedRefund: SessionOrder = {
+        ...paidOrder, items: [{ ...paidOrder.items[0], status: 'REFUNDED' }, paidOrder.items[1]],
+        refunds: [{ id: 21, status: 'FAILED', amountCents: 4500, reason: 'Гость не придёт', createdAt: '2027-02-02T10:00:00.000Z', completedAt: null }],
+    };
+    const onSale = { ...session, status: 'ON_SALE', seats: [{ seatId: 1, status: 'SOLD', priceCents: 4500 }] };
+    getMock.mockImplementation((url: string) => {
+        if (url.endsWith('/orders')) return Promise.resolve({ data: { items: [withFailedRefund] } });
+        return Promise.resolve({ data: /\/sessions\/7$/.test(url) ? onSale : respond(url) });
+    });
+    await openSessionPanel();
+
+    expect(await screen.findByText('деньги не возвращены')).toBeInTheDocument();
+    expect(screen.getByText('возвращён')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить возврат' }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/ticketing/admin/refunds/21/retry'));
+});
+
+test('cancelling a session asks first and tells that refunds are separate', async () => {
+    await openOnSaleSession();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить сеанс' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Деньги покупателям возвращаются отдельно');
+    expect(postMock).not.toHaveBeenCalledWith('/ticketing/admin/sessions/7/status', { status: 'CANCELLED' });
+    fireEvent.click(screen.getByRole('button', { name: 'Да, отменить сеанс' }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/ticketing/admin/sessions/7/status', { status: 'CANCELLED' }));
 });

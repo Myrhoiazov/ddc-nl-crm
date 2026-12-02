@@ -2,7 +2,7 @@ import type { SeatCanvasSize, SeatCategory, SeatPosition, SeatState } from '@/en
 import { $apiPrivate } from '@/shared/api/api';
 
 export type SessionStatus = 'DRAFT' | 'ON_SALE' | 'PAUSED' | 'CLOSED' | 'CANCELLED';
-export type ManualSessionStatus = 'ON_SALE' | 'PAUSED' | 'CLOSED';
+export type ManualSessionStatus = 'ON_SALE' | 'PAUSED' | 'CLOSED' | 'CANCELLED';
 
 export interface SessionSummary {
     id: number;
@@ -148,6 +148,8 @@ export const readRejectionReason = (error: unknown): string | null => {
 export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'NEEDS_REVIEW';
 
 export interface SessionOrderItem {
+    id: number;
+    status: 'ACTIVE' | 'CANCELLED' | 'REFUNDED';
     sectionLabel: string;
     rowLabel: string;
     seatLabel: string;
@@ -165,11 +167,38 @@ export interface SessionOrder {
     buyerEmail: string;
     buyerPhone: string | null;
     totalCents: number;
+    refundedCents: number;
     currency: string;
     createdAt: string;
     paidAt: string | null;
     items: SessionOrderItem[];
+    refunds: OrderRefund[];
 }
+
+export interface OrderRefund {
+    id: number;
+    // FAILED — места и билеты сняты, но платёжный провайдер деньги не вернул: возврат нужно повторить.
+    status: 'PENDING' | 'COMPLETED' | 'FAILED';
+    amountCents: number;
+    reason: string;
+    createdAt: string;
+    completedAt: string | null;
+}
+
+export interface RefundRequest {
+    // Пусто — весь заказ.
+    itemIds: number[];
+    reason: string;
+}
+
+// Возврат всегда ручной: менеджер выбирает места и указывает причину.
+export const postRefund = async (orderId: number, request: RefundRequest) => {
+    await $apiPrivate.post(`${BASE}/orders/${orderId}/refunds`, request);
+};
+
+export const postRefundRetry = async (refundId: number) => {
+    await $apiPrivate.post(`${BASE}/refunds/${refundId}/retry`);
+};
 
 export const fetchSessionOrders = async (sessionId: number) => {
     const { data } = await $apiPrivate.get<{ items: SessionOrder[] }>(`${BASE}/sessions/${sessionId}/orders`);

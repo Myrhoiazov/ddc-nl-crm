@@ -90,6 +90,7 @@ export const nl = {
     orderCancelled: 'Deze bestelling is geannuleerd.',
     orderReview: 'We controleren je betaling handmatig. Je hoort van ons per e-mail; je hoeft niets te doen.',
     orderRefunded: 'Deze bestelling is terugbetaald.',
+    orderPartlyRefunded: 'Een deel van deze bestelling is terugbetaald. De tickets hieronder zijn geldig.',
     ticketsHeading: 'Jouw tickets',
     ticketUsed: 'gebruikt',
     ticketVoid: 'ongeldig',

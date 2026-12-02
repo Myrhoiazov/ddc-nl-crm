@@ -82,6 +82,7 @@ const EventsContent = () => {
                     onChangeStatus={page.changeStatus}
                     onEdit={page.editSession}
                     onDelete={page.removeSession}
+                    onRefresh={page.openSession}
                 />
             )}
             <CreateEventForm onSubmit={page.addEvent} />

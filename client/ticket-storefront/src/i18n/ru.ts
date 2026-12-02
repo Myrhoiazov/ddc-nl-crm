@@ -101,6 +101,7 @@ export const ru: Messages = {
     orderCancelled: 'Этот заказ отменён.',
     orderReview: 'Мы проверяем вашу оплату вручную и напишем вам на email. Ничего делать не нужно.',
     orderRefunded: 'По этому заказу сделан возврат.',
+    orderPartlyRefunded: 'Часть заказа возвращена. Билеты ниже действительны.',
     ticketsHeading: 'Ваши билеты',
     ticketUsed: 'использован',
     ticketVoid: 'недействителен',

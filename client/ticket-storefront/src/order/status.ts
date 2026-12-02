@@ -6,11 +6,12 @@ export type OrderView = 'awaiting' | 'paid' | 'expired' | 'cancelled' | 'review'
 
 const VIEW_BY_STATUS: Record<string, OrderView> = {
     PAID: 'paid',
+    // Часть мест возвращена, но оставшиеся билеты действуют.
+    PARTIALLY_REFUNDED: 'paid',
     EXPIRED: 'expired',
     CANCELLED: 'cancelled',
     NEEDS_REVIEW: 'review',
     REFUNDED: 'refunded',
-    PARTIALLY_REFUNDED: 'refunded',
 };
 
 // Неизвестный статус безопаснее всего показать как ручную проверку: без оплаты и без билетов.

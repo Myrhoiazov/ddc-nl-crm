@@ -130,6 +130,7 @@ const renderPaid = (order: PublicOrder, screen: OrderScreen): HTMLElement => {
         'div',
         { class: 'order__pay' },
         h('p', { class: 'notice notice--success', attrs: { role: 'status' } }, messages.orderPaid),
+        order.status === 'PARTIALLY_REFUNDED' && h('p', { class: 'order__status' }, messages.orderPartlyRefunded),
         h('h2', { class: 'cart__heading' }, messages.ticketsHeading),
         tickets,
         renderDownload(order, screen),

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/Button';
 import { classNames } from '@/shared/lib/classNames/classNames';
+import { canRefundOrder, RefundForm, RefundList } from './OrderRefund';
 import s from './TicketingEventsPage.module.scss';
 import {
     fetchSessionOrders, postResendTickets, type OrderStatus, type SessionOrder, type SessionOrderItem,
@@ -17,6 +18,8 @@ export const seatLabel = (item: SessionOrderItem, rowWord: string, seatWord: str
 
 const STATUS_CLASS: Partial<Record<OrderStatus, string>> = {
     PAID: s.statusOnSale,
+    PARTIALLY_REFUNDED: s.statusOnSale,
+    REFUNDED: s.statusClosed,
     CANCELLED: s.statusClosed,
     EXPIRED: s.statusClosed,
     NEEDS_REVIEW: s.statusClosed,
@@ -59,7 +62,9 @@ const OrderSeats = memo(({ order }: { order: SessionOrder }) => {
                 <li key={`${item.rowLabel}-${item.seatLabel}-${item.sectionLabel}`} className={s.buyerSeat}>
                     <span>{seatLabel(item, t('ряд'), t('место'))}</span>
                     <span className={s.muted}>{`${item.categoryName} · ${formatMoney(item.priceCents, order.currency)}`}</span>
-                    <TicketMark ticket={item.ticket} />
+                    {item.status === 'REFUNDED'
+                        ? <span className={classNames(s.status, {}, [s.statusClosed])}>{t('возвращён')}</span>
+                        : <TicketMark ticket={item.ticket} />}
                 </li>
             ))}
         </ul>
@@ -90,7 +95,31 @@ const ResendButton = memo(({ orderId }: { orderId: number }) => {
     );
 });
 
-const BuyerCard = memo(({ order }: { order: SessionOrder }) => (
+interface BuyerCardProps {
+    order: SessionOrder;
+    // После возврата список заказов и сам сеанс перечитываются.
+    onChanged: () => void;
+}
+
+const BuyerActions = memo(({ order, onChanged }: BuyerCardProps) => {
+    const { t } = useTranslation();
+    const [isRefunding, setIsRefunding] = useState(false);
+    const finish = useCallback(() => {
+        setIsRefunding(false);
+        onChanged();
+    }, [onChanged]);
+
+    if (isRefunding) return <RefundForm order={order} onDone={finish} onCancel={() => setIsRefunding(false)} />;
+
+    return (
+        <div className={s.actions}>
+            {order.status === 'PAID' && <ResendButton orderId={order.id} />}
+            {canRefundOrder(order) && <Button onClick={() => setIsRefunding(true)}>{t('Оформить возврат')}</Button>}
+        </div>
+    );
+});
+
+const BuyerCard = memo(({ order, onChanged }: BuyerCardProps) => (
     <li className={s.buyer}>
         <div className={s.buyerHead}>
             <div>
@@ -104,7 +133,8 @@ const BuyerCard = memo(({ order }: { order: SessionOrder }) => (
             </div>
         </div>
         <OrderSeats order={order} />
-        {order.status === 'PAID' && <ResendButton orderId={order.id} />}
+        <RefundList order={order} onChanged={onChanged} />
+        <BuyerActions order={order} onChanged={onChanged} />
     </li>
 ));
 
@@ -116,7 +146,6 @@ const useSessionOrders = (sessionId: number, refreshKey: string) => {
 
     useEffect(() => {
         let isCurrent = true;
-        setState('loading');
         fetchSessionOrders(sessionId)
             .then((items) => {
                 if (!isCurrent) return;
@@ -130,22 +159,27 @@ const useSessionOrders = (sessionId: number, refreshKey: string) => {
     return { orders, state };
 };
 
+// Покупатель — тот, у кого остались оплаченные места: заказ оплачен целиком или возвращён частично.
+const hasTickets = (order: SessionOrder): boolean => order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED';
+
 export const summarizePaid = (orders: SessionOrder[]) => {
-    const paid = orders.filter((order) => order.status === 'PAID');
+    const paid = orders.filter(hasTickets);
     return {
         paid,
-        other: orders.filter((order) => order.status !== 'PAID'),
-        tickets: paid.reduce((total, order) => total + order.items.length, 0),
-        totalCents: paid.reduce((total, order) => total + order.totalCents, 0),
+        other: orders.filter((order) => !hasTickets(order)),
+        // Возвращённые места и возвращённые деньги в итог не входят.
+        tickets: paid.reduce((total, order) => total + order.items.filter((item) => item.status === 'ACTIVE').length, 0),
+        totalCents: paid.reduce((total, order) => total + order.totalCents - order.refundedCents, 0),
     };
 };
 
 interface BuyersListProps {
     orders: SessionOrder[];
     currency: string;
+    onChanged: () => void;
 }
 
-const BuyersList = memo(({ orders, currency }: BuyersListProps) => {
+const BuyersList = memo(({ orders, currency, onChanged }: BuyersListProps) => {
     const { t } = useTranslation();
     const [showOther, setShowOther] = useState(false);
     const summary = useMemo(() => summarizePaid(orders), [orders]);
@@ -159,7 +193,7 @@ const BuyersList = memo(({ orders, currency }: BuyersListProps) => {
                 })}
             </span>
             {summary.paid.length === 0 && !showOther && <span className={s.muted}>{t('Оплаченных заказов пока нет.')}</span>}
-            <ul className={s.buyerList}>{visible.map((order) => <BuyerCard key={order.id} order={order} />)}</ul>
+            <ul className={s.buyerList}>{visible.map((order) => <BuyerCard key={order.id} order={order} onChanged={onChanged} />)}</ul>
             {summary.other.length > 0 && (
                 <Button onClick={() => setShowOther((shown) => !shown)}>
                     {showOther ? t('Скрыть неоплаченные заказы') : t('Показать неоплаченные заказы: {{count}}', { count: summary.other.length })}
@@ -174,18 +208,25 @@ interface SessionBuyersProps {
     currency: string;
     // Меняется, когда на сеансе что-то произошло: список перечитывается.
     refreshKey: string;
+    // Возврат меняет места сеанса: панель сеанса перечитывается.
+    onChanged: (sessionId: number) => void;
 }
 
-export const SessionBuyers = memo(({ sessionId, currency, refreshKey }: SessionBuyersProps) => {
+export const SessionBuyers = memo(({ sessionId, currency, refreshKey, onChanged }: SessionBuyersProps) => {
     const { t } = useTranslation();
-    const { orders, state } = useSessionOrders(sessionId, refreshKey);
+    const [version, setVersion] = useState(0);
+    const { orders, state } = useSessionOrders(sessionId, `${refreshKey}:${version}`);
+    const handleChanged = useCallback(() => {
+        setVersion((current) => current + 1);
+        onChanged(sessionId);
+    }, [onChanged, sessionId]);
 
     return (
         <section className={s.buyers} aria-label={t('Покупатели')}>
             <h3 className={s.buyersTitle}>{t('Покупатели')}</h3>
             {state === 'loading' && <span className={s.muted}>{t('Загружаем заказы…')}</span>}
             {state === 'failed' && <span className={s.error} role="alert">{t('Не удалось загрузить заказы.')}</span>}
-            {state === 'ready' && <BuyersList orders={orders} currency={currency} />}
+            {state === 'ready' && <BuyersList orders={orders} currency={currency} onChanged={handleChanged} />}
         </section>
     );
 });

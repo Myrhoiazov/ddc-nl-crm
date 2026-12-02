@@ -292,3 +292,39 @@
 .buyer > button {
     align-self: flex-start;
 }
+
+.refundForm {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    background: var(--sidebar-hover-bg-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+    gap: 10px;
+}
+
+.refundSeat {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 4px 10px;
+}
+
+.refundList {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+    list-style: none;
+}
+
+.refundRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 6px 12px;
+}

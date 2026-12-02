@@ -101,6 +101,7 @@ export const uk: Messages = {
     orderCancelled: 'Це замовлення скасовано.',
     orderReview: 'Ми перевіряємо вашу оплату вручну і напишемо вам на email. Нічого робити не потрібно.',
     orderRefunded: 'За цим замовленням зроблено повернення.',
+    orderPartlyRefunded: 'Частину замовлення повернено. Квитки нижче дійсні.',
     ticketsHeading: 'Ваші квитки',
     ticketUsed: 'використано',
     ticketVoid: 'недійсний',

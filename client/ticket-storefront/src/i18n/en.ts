@@ -89,6 +89,7 @@ export const en: Messages = {
     orderCancelled: 'This order was cancelled.',
     orderReview: 'We are checking your payment by hand. We will email you; you do not need to do anything.',
     orderRefunded: 'This order was refunded.',
+    orderPartlyRefunded: 'Part of this order was refunded. The tickets below are valid.',
     ticketsHeading: 'Your tickets',
     ticketUsed: 'used',
     ticketVoid: 'not valid',

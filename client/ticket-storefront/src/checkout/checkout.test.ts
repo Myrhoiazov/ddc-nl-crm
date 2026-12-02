@@ -112,6 +112,7 @@ test('the buyer language survives the trip to the payment page', () => {
 
 test('order statuses map to buyer views and polling slows down, then stops', () => {
     expect(['PENDING_PAYMENT', 'PAID', 'EXPIRED', 'CANCELLED', 'NEEDS_REVIEW', 'PARTIALLY_REFUNDED', 'UNKNOWN'].map((status) => orderViewOf({ status })))
-        .toEqual(['awaiting', 'paid', 'expired', 'cancelled', 'review', 'refunded', 'review']);
+        .toEqual(['awaiting', 'paid', 'expired', 'cancelled', 'review', 'paid', 'review']);
+    expect(orderViewOf({ status: 'REFUNDED' })).toBe('refunded');
     expect([0, 19, 20, 31, 32].map(statusPollDelay)).toEqual([3_000, 3_000, 10_000, 10_000, null]);
 });
