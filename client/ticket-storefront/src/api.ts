@@ -1,5 +1,6 @@
 import type {
-    CheckoutRequest, CheckoutResult, PublicEvent, PublicOrder, PublicSession, SeatHold, StorefrontConfig,
+    CheckoutRequest, CheckoutResult, PublicEvent, PublicOrder, PublicSession, RecoveryRequest, SeatHold, StorefrontConfig,
+    TicketBundle,
 } from './types';
 
 // Витрина живёт на том же origin, что и API: CORS не открыт, cookie не нужны.
@@ -80,6 +81,20 @@ export const createOrder = async ({ holdToken, buyer, captchaToken }: CheckoutRe
 };
 
 // Токен заказа уходит заголовком, а не в адресе: адреса попадают в журналы.
+const orderHeaders = (orderToken: string) => ({ 'X-Ticketing-Order-Token': orderToken });
+
 export const fetchOrder = async (orderToken: string): Promise<PublicOrder> => (
-    (await apiGet<{ order: PublicOrder }>('/orders/current', { 'X-Ticketing-Order-Token': orderToken })).order
+    (await apiGet<{ order: PublicOrder }>('/orders/current', orderHeaders(orderToken))).order
 );
+
+export const fetchTickets = (orderToken: string) => apiGet<TicketBundle>('/orders/current/tickets', orderHeaders(orderToken));
+
+// PDF нельзя отдать обычной ссылкой: токен должен остаться в заголовке.
+export const fetchTicketsPdf = async (orderToken: string): Promise<Blob> => (
+    (await request('/orders/current/tickets.pdf', { headers: { ...orderHeaders(orderToken), Accept: 'application/pdf' } })).blob()
+);
+
+// Ответ одинаков для существующего и несуществующего заказа: ссылка уходит только письмом.
+export const recoverOrder = async ({ orderNumber, email, captchaToken }: RecoveryRequest): Promise<void> => {
+    await apiPost('/orders/recover', { orderNumber, email, ...(captchaToken ? { captchaToken } : {}) });
+};

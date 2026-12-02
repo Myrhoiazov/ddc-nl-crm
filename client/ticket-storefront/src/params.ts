@@ -44,13 +44,14 @@ const resolveSessionId = (value: string | null): number | null => (
 
 const resolveTheme = (value: string | null): Theme => (value === 'light' || value === 'dark' ? value : 'auto');
 
-export const readStorefrontParams = (search: string): StorefrontParams => {
+// fallbackLocale — язык, запомненный перед уходом на оплату: адрес возврата его не несёт.
+export const readStorefrontParams = (search: string, fallbackLocale: string | null = null): StorefrontParams => {
     const query = new URLSearchParams(search);
     return {
         eventSlug: resolveSlug(query.get('event')),
         sessionId: resolveSessionId(query.get('session')),
         step: STEPS.find((step) => step === query.get('step')) ?? 'seats',
-        locale: resolveLocale(query.get('lang')),
+        locale: resolveLocale(query.get('lang') ?? fallbackLocale),
         theme: resolveTheme(query.get('theme')),
     };
 };

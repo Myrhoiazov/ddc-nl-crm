@@ -3,7 +3,7 @@ import { createScope, type DisposableScope, type NavigateOptions, type ScreenCon
 import { messagesFor } from './i18n';
 import { formatHoldRef, parseHoldRef } from './cart/hold-ref';
 import { buildStorefrontQuery, isDarkTheme, readStorefrontParams, type StorefrontParams } from './params';
-import { formatOrderRef, parseOrderRef } from './order/order-ref';
+import { formatOrderRef, recallLocale, resolveOrderToken } from './order/order-ref';
 import { renderCartScreen } from './screens/cart';
 import { renderOrderScreen, renderPayScreen } from './screens/order';
 import { renderEventScreen } from './screens/event';
@@ -69,11 +69,19 @@ const applyDocumentSettings = (params: StorefrontParams, context: ScreenContext)
     document.documentElement.classList.toggle(DARK_THEME_CLASS, isDarkTheme(params.theme, prefersDark));
 };
 
+// Токен заказа: из фрагмента адреса или из first-party хранилища. На странице верхнего уровня
+// сохранённый токен сразу убирается из адресной строки, чтобы не остаться в истории и закладках.
+const takeOrderToken = (): string | null => {
+    const { token, canHideFromAddress } = resolveOrderToken({ hash: window.location.hash, isTopLevel: window.top === window.self });
+    if (canHideFromAddress) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    return token;
+};
+
 // Экран выбирается по шагу и параметрам адреса; токены читаются из фрагмента.
 const renderRoute = (container: HTMLElement, context: ScreenContext, params: StorefrontParams): Promise<void> | void => {
     const { step, sessionId, eventSlug } = params;
-    if (step === 'order') return renderOrderScreen(container, context, parseOrderRef(window.location.hash));
-    if (step === 'pay') return renderPayScreen(container, context, parseOrderRef(window.location.hash));
+    if (step === 'order') return renderOrderScreen(container, context, takeOrderToken());
+    if (step === 'pay') return renderPayScreen(container, context, takeOrderToken());
     if (sessionId !== null && step === 'cart') {
         return renderCartScreen(container, context, { sessionId, holdRef: parseHoldRef(window.location.hash) });
     }
@@ -87,7 +95,7 @@ function showCurrentScreen() {
     if (!app) return;
     scope?.dispose();
     scope = createScope();
-    const params = readStorefrontParams(window.location.search);
+    const params = readStorefrontParams(window.location.search, recallLocale());
     const context = createContext(params, scope);
     applyDocumentSettings(params, context);
     void renderRoute(app, context, params);

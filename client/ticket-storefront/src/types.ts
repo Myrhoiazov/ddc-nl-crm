@@ -110,3 +110,21 @@ export interface CheckoutResult {
     order: PublicOrder;
     orderToken: string;
 }
+
+export interface PublicTicket {
+    token: string;
+    status: 'VALID' | 'USED' | 'VOID';
+    seat: { sectionLabel: string; rowLabel: string; seatLabel: string; categoryName: string; priceCents: number };
+}
+
+export interface TicketBundle {
+    orderNumber: string;
+    event: { title: string; startsAt: string; doorsAt: string | null; venueName: string; venueAddress: string | null; venueCity: string | null };
+    tickets: PublicTicket[];
+}
+
+export interface RecoveryRequest {
+    orderNumber: string;
+    email: string;
+    captchaToken: string | null;
+}

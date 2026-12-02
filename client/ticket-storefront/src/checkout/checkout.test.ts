@@ -1,5 +1,9 @@
 import { ApiError } from '../api';
-import { formatOrderRef, parseOrderRef, recallOrderToken, rememberOrderToken } from '../order/order-ref';
+import {
+    formatOrderRef, parseOrderRef, recallLocale, recallOrderToken, rememberLocale, rememberOrderToken, resolveOrderToken,
+} from '../order/order-ref';
+import { orderViewOf, statusPollDelay } from '../order/status';
+import { readStorefrontParams } from '../params';
 import { describeCheckoutFailure } from './checkout-outcome';
 import { normalizeBuyer, validateBuyer } from './validation';
 
@@ -37,4 +41,42 @@ test('the token is remembered when storage works and its absence is not an error
     expect(rememberOrderToken(TOKEN, blocked)).toBe(false);
     expect(recallOrderToken(blocked)).toBeNull();
     expect(recallOrderToken({ getItem: () => 'garbage', setItem: () => {} })).toBeNull();
+});
+
+const memoryStorage = () => {
+    const values = new Map<string, string>();
+    return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+};
+
+test('a token from the address is stored and hidden only on a top-level page', () => {
+    const storage = memoryStorage();
+    expect(resolveOrderToken({ hash: `#order=${TOKEN}`, isTopLevel: true, storage })).toEqual({ token: TOKEN, canHideFromAddress: true });
+    expect(resolveOrderToken({ hash: '', isTopLevel: true, storage })).toEqual({ token: TOKEN, canHideFromAddress: false });
+});
+
+test('inside a frame the token stays in the address and storage is not trusted', () => {
+    const storage = memoryStorage();
+    expect(resolveOrderToken({ hash: `#order=${TOKEN}`, isTopLevel: false, storage })).toEqual({ token: TOKEN, canHideFromAddress: false });
+    expect(storage.getItem('ddc-ticket-order')).toBeNull();
+    storage.setItem('ddc-ticket-order', TOKEN);
+    expect(resolveOrderToken({ hash: '', isTopLevel: false, storage }).token).toBeNull();
+});
+
+test('a top-level page with blocked storage keeps the token in the address', () => {
+    const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+    expect(resolveOrderToken({ hash: `#order=${TOKEN}`, isTopLevel: true, storage: blocked })).toEqual({ token: TOKEN, canHideFromAddress: false });
+});
+
+test('the buyer language survives the trip to the payment page', () => {
+    const storage = memoryStorage();
+    rememberLocale('uk', storage);
+    expect(readStorefrontParams('?step=order', recallLocale(storage)).locale).toBe('uk');
+    expect(readStorefrontParams('?step=order&lang=en', recallLocale(storage)).locale).toBe('en');
+    expect(readStorefrontParams('?step=order', 'xx').locale).toBe('nl');
+});
+
+test('order statuses map to buyer views and polling slows down, then stops', () => {
+    expect(['PENDING_PAYMENT', 'PAID', 'EXPIRED', 'CANCELLED', 'NEEDS_REVIEW', 'PARTIALLY_REFUNDED', 'UNKNOWN'].map((status) => orderViewOf({ status })))
+        .toEqual(['awaiting', 'paid', 'expired', 'cancelled', 'review', 'refunded', 'review']);
+    expect([0, 19, 20, 31, 32].map(statusPollDelay)).toEqual([3_000, 3_000, 10_000, 10_000, null]);
 });

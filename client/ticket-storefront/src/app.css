@@ -371,3 +371,7 @@ h1:focus { outline: none; }
 .order__sum--total strong { font-weight: 700; }
 .order__pay { display: grid; gap: 0.75rem; }
 .order__deadline, .order__status { color: var(--sidebar-text-redesigned); }
+
+.notice--neutral:not(:empty) { border-color: var(--card-border-redesigned); background: var(--sidebar-hover-bg-redesigned); color: var(--sidebar-text-hover-redesigned); }
+.notice--success:not(:empty) { border-color: var(--success-text-redesigned); background: var(--success-bg-redesigned); color: var(--success-text-redesigned); }
+.order .notice { margin-top: 0; }
