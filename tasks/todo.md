@@ -188,7 +188,9 @@ Students/Verification sections ticked; Mollie sections deliberately left for Pha
 - [x] F7 — оплата, страница результата и заказа, восстановление (jest 106/106; браузер с заглушкой шлюза:
   возврат с оплаты, автоподтверждение по webhook, билеты, PDF, ссылка из письма, восстановление).
   Настоящая Mollie, возврат в другом браузере и Safari не проверялись.
-- [ ] F8 — встраивание в WordPress.
+- [x] F8 — встраивание в WordPress (jest 113/113; браузер: авто-высота на тестовой странице с другого
+  origin, сайт вне списка заблокирован; прод-сайт не шлёт CSP и X-Frame-Options). Шорткод темы проверен
+  только `php -l` и скриптом с заглушками WordPress — на живом сайте и с W3 Total Cache не проверялся.
 - [ ] F9 — приёмка фазы.
 - [ ] Checks passed (`npm run ci` from the root)
 - [ ] Code review passed
