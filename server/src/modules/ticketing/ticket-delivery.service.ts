@@ -90,12 +90,13 @@ const buildRecoveryMail = async (
     if (!deps.recoveryTokenSecret || !deps.orderUrl) throw new Error('Order recovery is not configured');
     const order = await deps.prisma.ticketOrder.findUniqueOrThrow({
         where: { id: delivery.orderId },
-        select: { number: true },
+        select: { number: true, locale: true },
     });
     const token = deriveRecoveryToken(deps.recoveryTokenSecret, delivery.orderId);
     const content = ticketRecoveryEmail({
         orderNumber: order.number,
         recoveryUrl: recoveryUrl(deps.orderUrl, token),
+        locale: order.locale,
     });
     return { to: delivery.recipientEmail, subject: content.subject, text: content.text, html: content.html, attachments: [] };
 };

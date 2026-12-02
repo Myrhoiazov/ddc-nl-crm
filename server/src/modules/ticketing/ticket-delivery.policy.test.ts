@@ -91,3 +91,34 @@ test('a recovery email names the order but carries no attachment or extra ticket
     assert.doesNotMatch(email.html, /<script/);
     assert.equal(email.attachmentName, undefined);
 });
+
+test('the tickets email is written in the order language with the venue-local time', () => {
+    const at = { ...bundle, event: { ...bundle.event, startsAt: '2027-01-20T18:30:00.000Z' } };
+
+    const dutch = ticketDeliveryEmail({ ...at, locale: 'nl' });
+    assert.match(dutch.subject, /^Je tickets voor /);
+    assert.match(dutch.text, /woensdag 20 januari 2027/);
+    assert.match(dutch.text, /19:30/);
+    assert.match(dutch.text, /Rij .* · Stoel /);
+    assert.match(dutch.text, /Laat de QR-code uit de pdf zien bij de ingang\./);
+
+    const russian = ticketDeliveryEmail({ ...at, locale: 'ru' });
+    assert.match(russian.subject, /^Ваши билеты: /);
+    assert.match(russian.text, /Ряд .* · Место /);
+    assert.match(russian.html, /Покажите QR-код из PDF на входе\./);
+
+    assert.match(ticketDeliveryEmail({ ...at, locale: 'uk' }).subject, /^Ваші квитки: /);
+});
+
+test('an unknown or missing order language falls back to English', () => {
+    assert.match(ticketDeliveryEmail({ ...bundle, locale: 'de' }).subject, /^Your tickets for /);
+    assert.match(ticketDeliveryEmail({ ...bundle, locale: 'constructor' }).subject, /^Your tickets for /);
+    assert.match(ticketDeliveryEmail(bundle).subject, /^Your tickets for /);
+});
+
+test('the recovery email follows the order language', () => {
+    const input = { orderNumber: 'T-ABCDEF12', recoveryUrl: 'https://tickets.example.test/#order=abc' };
+    assert.match(ticketRecoveryEmail({ ...input, locale: 'nl' }).subject, /^Je ticketbestelling T-ABCDEF12$/);
+    assert.match(ticketRecoveryEmail({ ...input, locale: 'uk' }).text, /Відкрити замовлення: https:\/\/tickets\.example\.test\/#order=abc/);
+    assert.match(ticketRecoveryEmail(input).subject, /^Your ticket order T-ABCDEF12$/);
+});

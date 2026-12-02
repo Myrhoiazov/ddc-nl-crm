@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import QRCode from 'qrcode';
 import { createTicketPdf } from './ticket.pdf.service';
+import { formatEventDate, ticketMessagesFor } from './ticket.messages';
 import type { TicketBundle } from './ticket.types';
 
 const bundle: TicketBundle = {
@@ -47,4 +48,22 @@ test('a ticket PDF renders a QR containing only the opaque ticket token', async 
     assert.deepEqual(encoded, [bundle.tickets[0].token]);
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
     assert.equal(pdf.includes(Buffer.from('anna@example.com')), false);
+});
+
+test('every ticket language has all its texts and formats the date for the venue', () => {
+    const reference = Object.keys(ticketMessagesFor('en')).sort();
+    (['nl', 'en', 'ru', 'uk'] as const).forEach((locale) => {
+        const messages = ticketMessagesFor(locale);
+        assert.deepEqual(Object.keys(messages).sort(), reference);
+        assert.ok(messages.pdfTicketOf(1, 2).includes('1') && messages.pdfTicketOf(1, 2).includes('2'));
+        assert.match(formatEventDate('2027-07-20T22:30:00.000Z', messages), /21/);
+    });
+    assert.equal(formatEventDate('not a date', ticketMessagesFor('nl')), 'not a date');
+});
+
+test('a ticket PDF is produced in each order language', async () => {
+    for (const locale of ['nl', 'ru', 'uk', undefined]) {
+        const pdf = await collectPdf(await createTicketPdf({ ...bundle, locale }));
+        assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+    }
 });

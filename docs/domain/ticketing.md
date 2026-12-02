@@ -137,6 +137,10 @@ staff resend and check-in are still planned — see `docs/ticketing/IMPLEMENTATI
   Failed sends return to `PENDING` with exponential backoff (60s, 2m, 4m); after four attempts the
   row becomes `FAILED` but is never deleted. Without `TICKETING_EMAIL_ENABLED` or SMTP settings the
   worker leaves the row untouched. Delivery uses SMTP directly and never writes an `EmailMessage`.
+- **Language**: the tickets email, the recovery email and the PDF are written in the order's
+  language (`nl`, `en`, `ru`, `uk`; anything else falls back to English) with the session time on
+  the venue's clock (`ticket.messages.ts`). The PDF also prints each ticket's short code, derived
+  from its token, for manual entry at the door.
 - **Recovery** (`POST /public/orders/recover`, order number + email + Turnstile, 5 requests a
   minute per IP): always answers `202`, whether or not the order exists. On a match it rotates
   the order's `accessTokenHash` to `HMAC(TICKETING_TOKEN_SECRET, "recovery:" + orderId)` and queues

@@ -78,6 +78,7 @@ const restoreTickets = (secret: string, stored: StoredTicket[]): PublicTicket[] 
 
 interface PaidOrderForBundle {
     number: string;
+    locale: string;
     status: TicketOrderStatus;
     eventSnapshot: Prisma.JsonValue;
     items: { ticket: StoredTicket | null }[];
@@ -91,7 +92,7 @@ const toPaidTicketBundle = (order: PaidOrderForBundle | null, secret: string): T
 
     const stored = order.items.flatMap((item) => (item.ticket ? [item.ticket] : []));
     const tickets = restoreTickets(secret, stored);
-    return tickets ? { orderNumber: order.number, event, tickets } : null;
+    return tickets ? { orderNumber: order.number, locale: order.locale, event, tickets } : null;
 };
 
 const loadPaidTicketBundle = async (
@@ -103,6 +104,7 @@ const loadPaidTicketBundle = async (
         where,
         select: {
             number: true,
+            locale: true,
             status: true,
             eventSnapshot: true,
             items: {

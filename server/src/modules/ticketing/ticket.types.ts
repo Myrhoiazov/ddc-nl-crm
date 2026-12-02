@@ -38,6 +38,8 @@ export interface TicketEvent {
 
 export interface TicketBundle {
     orderNumber: string;
+    // Язык заказа: на нём пишутся письмо и PDF. Без него — английский.
+    locale?: string;
     event: TicketEvent;
     tickets: PublicTicket[];
 }

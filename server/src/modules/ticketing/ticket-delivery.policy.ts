@@ -1,5 +1,6 @@
 import { TicketDeliveryStatus } from '@prisma/client';
 import type { TicketDeliveryEmail, TicketDeliveryRetry } from './ticket-delivery.types';
+import { formatEventDate, formatSeatLine, ticketMessagesFor } from './ticket.messages';
 import type { TicketBundle } from './ticket.types';
 
 // Чистые правила outbox: задержки повторов и содержимое письма. Никакого I/O и доступа к БД,
@@ -33,36 +34,32 @@ const escapeHtml = (value: unknown): string => String(value ?? '')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 
-const seatLines = (bundle: TicketBundle): string[] => bundle.tickets.map((ticket, index) => {
-    const seat = ticket.seat;
-    const label = [seat.sectionLabel, `Row ${seat.rowLabel}`, `Seat ${seat.seatLabel}`, seat.categoryName]
-        .filter(Boolean).join(' · ');
-    return `${index + 1}. ${label}`;
-});
-
 // Токен билета уходит только внутри вложения-PDF. В теле письма его нет: письмо может быть
 // переслано, а короткий код и хеш в БД не являются секретом для получателя.
+// Письмо пишется на языке заказа; дата сеанса — по часам площадки.
 export const ticketDeliveryEmail = (bundle: TicketBundle): TicketDeliveryEmail => {
-    const subject = `Your tickets for ${bundle.event.title}`;
-    const seats = seatLines(bundle);
+    const messages = ticketMessagesFor(bundle.locale);
+    const subject = messages.ticketsSubject(bundle.event.title);
+    const seats = bundle.tickets.map((ticket, index) => `${index + 1}. ${formatSeatLine(ticket.seat, messages)}`);
     const venue = [bundle.event.venueName, bundle.event.venueCity].filter(Boolean).join(', ');
+    const when = formatEventDate(bundle.event.startsAt, messages);
     const text = [
-        'Hello,',
+        messages.hello,
         '',
-        `Your tickets for ${bundle.event.title} (order ${bundle.orderNumber}) are attached.`,
-        `${venue} · ${bundle.event.startsAt}`,
+        messages.ticketsAttached(bundle.event.title, bundle.orderNumber),
+        `${venue} · ${when}`,
         '',
         ...seats,
         '',
-        'Show the QR code from the PDF at the entrance.',
+        messages.showQr,
     ].join('\n');
     const html = `
     <div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#1d1d33">
         <h2>${escapeHtml(subject)}</h2>
-        <p>Your tickets for <strong>${escapeHtml(bundle.event.title)}</strong> are attached.</p>
-        <p>Order: ${escapeHtml(bundle.orderNumber)}<br>${escapeHtml(venue)} · ${escapeHtml(bundle.event.startsAt)}</p>
-        <ol>${seats.map((seat) => `<li>${escapeHtml(seat)}</li>`).join('')}</ol>
-        <p style="color:#6b7280;font-size:12px">Show the QR code from the PDF at the entrance.</p>
+        <p>${escapeHtml(messages.ticketsAttachedHtml)}</p>
+        <p>${escapeHtml(messages.order)}: ${escapeHtml(bundle.orderNumber)}<br>${escapeHtml(venue)} · ${escapeHtml(when)}</p>
+        <ol>${bundle.tickets.map((ticket) => `<li>${escapeHtml(formatSeatLine(ticket.seat, messages))}</li>`).join('')}</ol>
+        <p style="color:#6b7280;font-size:12px">${escapeHtml(messages.showQr)}</p>
     </div>
 `;
     return { subject, text, html, attachmentName: `tickets-${bundle.orderNumber}.pdf` };
@@ -76,23 +73,30 @@ export const recoveryUrl = (baseUrl: string, token: string): string => {
     return url.toString();
 };
 
-export const ticketRecoveryEmail = (input: { orderNumber: string; recoveryUrl: string }): TicketDeliveryEmail => {
-    const subject = `Your ticket order ${input.orderNumber}`;
+export interface RecoveryEmailInput {
+    orderNumber: string;
+    recoveryUrl: string;
+    locale?: string;
+}
+
+export const ticketRecoveryEmail = (input: RecoveryEmailInput): TicketDeliveryEmail => {
+    const messages = ticketMessagesFor(input.locale);
+    const subject = messages.recoverySubject(input.orderNumber);
     const text = [
-        'Hello,',
+        messages.hello,
         '',
-        `You asked for a link to your ticket order ${input.orderNumber}.`,
+        messages.recoveryAsked(input.orderNumber),
         '',
-        `Open this link to view your order: ${input.recoveryUrl}`,
+        `${messages.recoveryOpen}: ${input.recoveryUrl}`,
         '',
-        'If you did not ask for this, you can ignore this email.',
+        messages.recoveryIgnore,
     ].join('\n');
     const html = `
     <div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#1d1d33">
         <h2>${escapeHtml(subject)}</h2>
-        <p>You asked for a link to your ticket order <strong>${escapeHtml(input.orderNumber)}</strong>.</p>
-        <p><a href="${escapeHtml(input.recoveryUrl)}">Open your order</a></p>
-        <p style="color:#6b7280;font-size:12px">If you did not ask for this, you can ignore this email.</p>
+        <p>${escapeHtml(messages.recoveryAsked(input.orderNumber))}</p>
+        <p><a href="${escapeHtml(input.recoveryUrl)}">${escapeHtml(messages.recoveryOpen)}</a></p>
+        <p style="color:#6b7280;font-size:12px">${escapeHtml(messages.recoveryIgnore)}</p>
     </div>
 `;
     return { subject, text, html };
