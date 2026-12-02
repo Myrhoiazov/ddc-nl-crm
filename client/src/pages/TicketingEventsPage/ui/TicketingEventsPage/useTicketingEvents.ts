@@ -32,7 +32,6 @@ const GENERIC_ERROR = 'GENERIC';
 
 // Правка, скрытие и удаление. Удаление закрывает панель сеанса: открытого сеанса может уже не быть.
 const useManageActions = (runAction: RunAction) => {
-    const editEvent = useCallback((eventId: number, changes: EventChanges) => runAction(() => patchEvent(eventId, changes)), [runAction]);
     const setEventHidden = useCallback(
         (eventId: number, hidden: boolean) => runAction(() => postEventVisibility(eventId, hidden)),
         [runAction],
@@ -50,7 +49,7 @@ const useManageActions = (runAction: RunAction) => {
         return null;
     }), [runAction]);
 
-    return { editEvent, setEventHidden, removeEvent, editSession, removeSession };
+    return { setEventHidden, removeEvent, editSession, removeSession };
 };
 
 const useEventActions = (runAction: RunAction) => {
@@ -106,6 +105,12 @@ export const useTicketingEvents = () => {
 
     const actions = useEventActions(runAction);
     const manage = useManageActions(runAction);
+    // Открытая панель сеанса несёт своё название события: после правки события она перечитывается.
+    const openSessionId = session?.id ?? null;
+    const editEvent = useCallback((eventId: number, changes: EventChanges) => runAction(async () => {
+        await patchEvent(eventId, changes);
+        return openSessionId === null ? undefined : fetchSession(openSessionId);
+    }), [runAction, openSessionId]);
 
-    return { events, seatMaps, session, isLoading, loadError, actionError, ...actions, ...manage };
+    return { events, seatMaps, session, isLoading, loadError, actionError, ...actions, ...manage, editEvent };
 };

@@ -43,4 +43,5 @@ export const renderFailure = (container: HTMLElement, context: ScreenContext, fa
         h('p', {}, failure.text),
         retryButton,
     ));
+    context.onShown(container);
 };

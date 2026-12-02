@@ -47,7 +47,8 @@ export const createScope = (): DisposableScope => {
     let alive = true;
     return {
         get alive() { return alive; },
-        onDispose: (dispose) => { disposers.push(dispose); },
+        // Экран уже покинут: уборка выполняется сразу, а не откладывается на никогда.
+        onDispose: (dispose) => (alive ? void disposers.push(dispose) : dispose()),
         dispose: () => {
             alive = false;
             disposers.splice(0).forEach((dispose) => dispose());

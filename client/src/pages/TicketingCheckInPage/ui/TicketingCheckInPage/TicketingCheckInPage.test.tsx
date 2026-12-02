@@ -6,7 +6,7 @@ import { RoleKey } from '@/entities/Role';
 import { $apiPrivate } from '@/shared/api/api';
 import TicketingCheckInPage from './TicketingCheckInPage';
 import { toCheckInSessions, type CheckInOutcome } from './ticketingCheckInApi';
-import { isRepeatScan, REPEAT_GUARD_MS } from './useQrScanner';
+import { isRepeatScan, noteSighting, REPEAT_GUARD_MS } from './useQrScanner';
 
 jest.mock('@/shared/api/api', () => ({
     $api: { get: jest.fn() },
@@ -156,4 +156,20 @@ test('a ticket held in front of the camera is not sent again until the guard pas
     expect(isRepeatScan(seen, 'v1.abc', 1_000 + REPEAT_GUARD_MS)).toBe(false);
     expect(isRepeatScan(seen, 'v1.other', 1_500)).toBe(false);
     expect(isRepeatScan(null, 'v1.abc', 1_500)).toBe(false);
+});
+
+test('a ticket kept in front of the camera is checked once, however long it stays there', () => {
+    let seen = null as ReturnType<typeof noteSighting>['seen'] | null;
+    const sent: number[] = [];
+    // Кадр каждые 300 мс в течение 12 секунд: билет всё это время в кадре.
+    for (let now = 0; now <= 12_000; now += 300) {
+        const sighting = noteSighting(seen, 'v1.abc', now);
+        seen = sighting.seen;
+        if (sighting.isNew) sent.push(now);
+    }
+    expect(sent).toEqual([0]);
+
+    // Билет убрали; тот же код снова показан позже защитного интервала — это новая проверка.
+    expect(noteSighting(seen, 'v1.abc', 12_000 + REPEAT_GUARD_MS).isNew).toBe(true);
+    expect(noteSighting(seen, 'v1.other', 12_100).isNew).toBe(true);
 });

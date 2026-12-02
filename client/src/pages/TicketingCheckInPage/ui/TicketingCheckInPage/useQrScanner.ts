@@ -26,6 +26,19 @@ export const isRepeatScan = (seen: SeenCode | null, code: string, now: number): 
     seen !== null && seen.code === code && now - seen.at < REPEAT_GUARD_MS
 );
 
+export interface Sighting {
+    seen: SeenCode;
+    // Код нужно отправить на проверку; повторное появление того же кода только продлевает защиту.
+    isNew: boolean;
+}
+
+// Пока билет держат перед камерой, отметка времени обновляется на каждом кадре: защита
+// снимается через REPEAT_GUARD_MS после того, как код ушёл из кадра, а не после первого кадра.
+// Иначе у гостя с билетом в руке зелёный «проход разрешён» сменился бы красным «уже использован».
+export const noteSighting = (seen: SeenCode | null, code: string, now: number): Sighting => (
+    { seen: { code, at: now }, isNew: !isRepeatScan(seen, code, now) }
+);
+
 // BarcodeDetector ещё не входит в типы DOM, поэтому объявлен здесь.
 declare global {
     interface Window {
@@ -47,18 +60,26 @@ export const useQrScanner = (onCode: (code: string) => void) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
     const seenRef = useRef<SeenCode | null>(null);
+    // Камеру попросили выключить (или страницу покинули), пока браузер ещё спрашивал разрешение.
+    const wantedRef = useRef(false);
     const [state, setState] = useState<ScannerState>('idle');
 
     const stop = useCallback(() => {
+        wantedRef.current = false;
         stopStream(streamRef.current);
         streamRef.current = null;
         setState('idle');
     }, []);
 
     const start = useCallback(async () => {
+        wantedRef.current = true;
         setState('starting');
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            if (!wantedRef.current) {
+                stopStream(stream);
+                return;
+            }
             streamRef.current = stream;
             if (videoRef.current) {
                 videoRef.current.srcObject = stream;
@@ -74,19 +95,28 @@ export const useQrScanner = (onCode: (code: string) => void) => {
         const Detector = getDetectorConstructor();
         if (state !== 'scanning' || !Detector) return undefined;
         const detector = new Detector({ formats: ['qr_code'] });
+        // Распознавание асинхронно: кадр, начатый до выключения камеры или смены сеанса,
+        // не должен отметить проход после них.
+        let isCurrent = true;
         const timer = window.setInterval(async () => {
             if (!videoRef.current) return;
             const [found] = await detector.detect(videoRef.current).catch(() => []);
-            const now = Date.now();
-            if (!found || isRepeatScan(seenRef.current, found.rawValue, now)) return;
-            seenRef.current = { code: found.rawValue, at: now };
-            onCode(found.rawValue);
+            if (!isCurrent || !found) return;
+            const sighting = noteSighting(seenRef.current, found.rawValue, Date.now());
+            seenRef.current = sighting.seen;
+            if (sighting.isNew) onCode(found.rawValue);
         }, SCAN_INTERVAL_MS);
-        return () => window.clearInterval(timer);
+        return () => {
+            isCurrent = false;
+            window.clearInterval(timer);
+        };
     }, [state, onCode]);
 
     // Камера выключается, когда страницу покидают.
-    useEffect(() => () => stopStream(streamRef.current), []);
+    useEffect(() => () => {
+        wantedRef.current = false;
+        stopStream(streamRef.current);
+    }, []);
 
     return { videoRef, state, start, stop };
 };

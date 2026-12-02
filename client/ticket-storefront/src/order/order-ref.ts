@@ -12,25 +12,53 @@ export const parseOrderRef = (hash: string): string | null => {
     return TOKEN_PATTERN.test(token) ? token : null;
 };
 
-type TokenStorage = Pick<Storage, 'getItem' | 'setItem'>;
+type TokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-// Хранилище может быть недоступно (приватный режим, сторонний контекст): это не ошибка.
-export const rememberOrderToken = (orderToken: string, storage?: TokenStorage): boolean => {
+// Токен в хранилище живёт неделю: дальше покупатель открывает заказ ссылкой из письма.
+const TOKEN_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface StoredToken {
+    token: string;
+    at: number;
+}
+
+// Хранилище может быть недоступно (приватный режим, сторонний контекст) и бросить исключение
+// уже при обращении к window.localStorage, поэтому оно читается только внутри try.
+const withStorage = <T>(storage: TokenStorage | undefined, fallback: T, work: (target: TokenStorage) => T): T => {
     try {
-        (storage ?? window.localStorage).setItem(STORAGE_KEY, orderToken);
-        return true;
+        return work(storage ?? window.localStorage);
     } catch {
-        return false;
+        return fallback;
     }
 };
 
-export const recallOrderToken = (storage?: TokenStorage): string | null => {
+export const rememberOrderToken = (orderToken: string, storage?: TokenStorage, now: number = Date.now()): boolean => (
+    withStorage(storage, false, (target) => {
+        target.setItem(STORAGE_KEY, JSON.stringify({ token: orderToken, at: now }));
+        return true;
+    })
+);
+
+const parseStored = (raw: string | null): StoredToken | null => {
     try {
-        const token = (storage ?? window.localStorage).getItem(STORAGE_KEY) ?? '';
-        return TOKEN_PATTERN.test(token) ? token : null;
+        const value = JSON.parse(raw ?? '') as Partial<StoredToken>;
+        return typeof value.token === 'string' && typeof value.at === 'number' ? { token: value.token, at: value.at } : null;
     } catch {
         return null;
     }
+};
+
+export const recallOrderToken = (storage?: TokenStorage, now: number = Date.now()): string | null => (
+    withStorage(storage, null, (target) => {
+        const stored = parseStored(target.getItem(STORAGE_KEY));
+        const fresh = stored !== null && TOKEN_PATTERN.test(stored.token) && now - stored.at < TOKEN_LIFETIME_MS;
+        return fresh ? stored.token : null;
+    })
+);
+
+// Заказ завершён без билетов или не найден: держать его токен в браузере больше незачем.
+export const forgetOrderToken = (storage?: TokenStorage): void => {
+    withStorage(storage, undefined, (target) => target.removeItem(STORAGE_KEY));
 };
 
 export interface OrderTokenSource {
@@ -57,18 +85,11 @@ export const resolveOrderToken = ({ hash, isTopLevel, storage }: OrderTokenSourc
 const LOCALE_KEY = 'ddc-ticket-lang';
 
 // Адрес возврата с оплаты один на всех: язык покупателя запоминается перед уходом.
-export const rememberLocale = (locale: string, storage: TokenStorage = window.localStorage): void => {
-    try {
-        storage.setItem(LOCALE_KEY, locale);
-    } catch {
-        // Без хранилища страница результата откроется на языке по умолчанию.
-    }
+// Без хранилища страница результата откроется на языке по умолчанию.
+export const rememberLocale = (locale: string, storage?: TokenStorage): void => {
+    withStorage(storage, undefined, (target) => target.setItem(LOCALE_KEY, locale));
 };
 
-export const recallLocale = (storage: TokenStorage = window.localStorage): string | null => {
-    try {
-        return storage.getItem(LOCALE_KEY);
-    } catch {
-        return null;
-    }
-};
+export const recallLocale = (storage?: TokenStorage): string | null => (
+    withStorage(storage, null, (target) => target.getItem(LOCALE_KEY))
+);

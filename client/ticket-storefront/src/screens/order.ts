@@ -3,7 +3,7 @@ import type { ScreenContext } from '../context';
 import { h, replaceContent } from '../dom';
 import { fill, formatPrice, formatSessionTime } from '../format';
 import type { Messages } from '../i18n';
-import { rememberLocale, rememberOrderToken } from '../order/order-ref';
+import { forgetOrderToken, rememberLocale, rememberOrderToken } from '../order/order-ref';
 import { createRecoveryForm } from '../order/recovery-form';
 import { orderViewOf, statusPollDelay, type OrderView } from '../order/status';
 import type { OrderItem, PublicOrder, PublicTicket } from '../types';
@@ -186,7 +186,11 @@ const watchOrder = (order: PublicOrder, screen: OrderScreen, attempt = 0) => {
     scope.onDispose(() => clearTimeout(timer));
 };
 
+// Заказ, по которому билетов уже не будет: его токен в браузере больше не нужен.
+const WITHOUT_TICKETS: OrderView[] = ['expired', 'cancelled', 'refunded'];
+
 function showOrder(order: PublicOrder, screen: OrderScreen) {
+    if (WITHOUT_TICKETS.includes(orderViewOf(order))) forgetOrderToken();
     replaceContent(screen.container, buildOrderView(order, screen));
     screen.context.onShown(screen.container);
     if (orderViewOf(order) === 'awaiting') watchOrder(order, screen);
@@ -219,7 +223,10 @@ async function loadOrder(screen: OrderScreen): Promise<void> {
         if (context.scope.alive) showOrder(order, screen);
     } catch (error) {
         if (!context.scope.alive) return;
-        if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) showRecovery(container, context);
+        if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
+            forgetOrderToken();
+            showRecovery(container, context);
+        }
         else renderFailure(container, context, describeFailure(error, context.messages), () => { void loadOrder(screen); });
     }
 }

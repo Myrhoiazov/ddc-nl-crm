@@ -110,6 +110,8 @@ const startCountdown = (cart: Cart, context: ScreenContext, { display, announcer
         if (current === 0) onExpire();
     };
     tick();
+    // Первый же пересчёт мог увести с экрана (удержание уже истекло): таймер тогда не заводится.
+    if (!context.scope.alive) return;
     const timer = setInterval(tick, TICK_MS);
     context.scope.onDispose(() => clearInterval(timer));
 };
@@ -124,6 +126,8 @@ export const showCart = (container: HTMLElement, context: ScreenContext, cart: C
     };
     const cancel = h('button', { class: 'button button--secondary', attrs: { type: 'button' } }, messages.cartCancel);
     cancel.addEventListener('click', async () => {
+        // Пока заказ оформляется, отказ не принимается: иначе созданный заказ остался бы без экрана.
+        if (form.isSubmitting()) return;
         cancel.disabled = true;
         // Истёкшее или уже снятое удержание сервер считает освобождённым: ошибку показывать незачем.
         await releaseHold(cart.hold.holdToken).catch(() => undefined);
@@ -146,11 +150,17 @@ export const showCart = (container: HTMLElement, context: ScreenContext, cart: C
         renderHeader(cart, context),
         h('p', { class: 'cart-timer' }, h('span', {}, messages.cartTimer), display),
         renderSeats(cart, context),
-        form,
+        form.element,
         cancel,
         announcer,
     );
-    startCountdown(cart, context, { display, announcer, onExpire: () => leave(() => returnToSeats(context, cart.session.id)) });
+    // Таймер дошёл до нуля во время оформления: решает ответ сервера. Он либо создаст заказ,
+    // либо сообщит, что удержание истекло, — тогда форма сама вернёт покупателя к карте.
+    const expire = () => {
+        if (settled || form.isSubmitting()) return;
+        leave(() => returnToSeats(context, cart.session.id));
+    };
+    startCountdown(cart, context, { display, announcer, onExpire: expire });
     // Уход кнопкой «назад» — отказ от мест: иначе покупатель увидел бы их занятыми на карте.
     context.scope.onDispose(() => { if (!settled) void releaseHold(cart.hold.holdToken).catch(() => undefined); });
     context.onShown(container);
@@ -180,6 +190,8 @@ export const renderCartScreen = async (container: HTMLElement, context: ScreenCo
             fetchSession(sessionId), createHold({ sessionId, ...holdRef }), fetchConfig(),
         ]);
         if (context.scope.alive) showCart(container, context, { session, hold, config });
+        // Покупатель ушёл, пока корзина загружалась: подтверждённое удержание отпускается.
+        else void releaseHold(hold.holdToken).catch(() => undefined);
     } catch (error) {
         if (context.scope.alive) showCartFailure(container, context, { params, error });
     }

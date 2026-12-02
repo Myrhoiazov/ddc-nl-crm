@@ -294,3 +294,18 @@ test('the plan shows the explanation handed over by the previous screen', () => 
     expect(container.querySelector('.notice')?.textContent).toBe('The reservation has expired. Please choose your seats again.');
     context.scope.dispose();
 });
+
+test('a hold created after the buyer left the plan is released', async () => {
+    const { container, context } = open();
+    clickSeat(container, 1);
+    const fetchMock = mockFetch(201, { holdToken: 'h'.repeat(32), expiresAt: '2027-03-01T10:10:00.000Z', seatIds: [1] });
+
+    continueButton(container)?.click();
+    context.scope.dispose();
+    await flush();
+
+    const released = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/holds/release'));
+    expect(released).toHaveLength(1);
+    expect(JSON.parse(String((released[0][1] as RequestInit).body))).toEqual({ holdToken: 'h'.repeat(32) });
+    expect(context.navigate).not.toHaveBeenCalled();
+});

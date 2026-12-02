@@ -1,6 +1,6 @@
 import { ApiError } from '../api';
 import {
-    formatOrderRef, parseOrderRef, recallLocale, recallOrderToken, rememberLocale, rememberOrderToken, resolveOrderToken,
+    forgetOrderToken, formatOrderRef, parseOrderRef, recallLocale, recallOrderToken, rememberLocale, rememberOrderToken, resolveOrderToken,
 } from '../order/order-ref';
 import { orderViewOf, statusPollDelay } from '../order/status';
 import { readStorefrontParams } from '../params';
@@ -31,22 +31,58 @@ test('the order token travels only in the URL fragment', () => {
     expect(parseOrderRef('')).toBeNull();
 });
 
-test('the token is remembered when storage works and its absence is not an error', () => {
+const memoryStorage = () => {
     const values = new Map<string, string>();
-    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+    return {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => { values.set(key, value); },
+        removeItem: (key: string) => { values.delete(key); },
+    };
+};
+
+const blockedStorage = {
+    getItem: () => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+    removeItem: () => { throw new Error('denied'); },
+};
+
+test('the token is remembered when storage works and its absence is not an error', () => {
+    const storage = memoryStorage();
     expect(rememberOrderToken(TOKEN, storage)).toBe(true);
     expect(recallOrderToken(storage)).toBe(TOKEN);
 
-    const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
-    expect(rememberOrderToken(TOKEN, blocked)).toBe(false);
-    expect(recallOrderToken(blocked)).toBeNull();
-    expect(recallOrderToken({ getItem: () => 'garbage', setItem: () => {} })).toBeNull();
+    expect(rememberOrderToken(TOKEN, blockedStorage)).toBe(false);
+    expect(recallOrderToken(blockedStorage)).toBeNull();
+    storage.setItem('ddc-ticket-order', 'garbage');
+    expect(recallOrderToken(storage)).toBeNull();
 });
 
-const memoryStorage = () => {
-    const values = new Map<string, string>();
-    return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
-};
+test('a stored token expires after a week and can be forgotten', () => {
+    const storage = memoryStorage();
+    const day = 24 * 60 * 60 * 1000;
+    rememberOrderToken(TOKEN, storage, 1_000);
+    expect(recallOrderToken(storage, 1_000 + 6 * day)).toBe(TOKEN);
+    expect(recallOrderToken(storage, 1_000 + 7 * day)).toBeNull();
+
+    rememberOrderToken(TOKEN, storage);
+    forgetOrderToken(storage);
+    expect(recallOrderToken(storage)).toBeNull();
+    expect(() => forgetOrderToken(blockedStorage)).not.toThrow();
+});
+
+test('a browser that refuses access to localStorage itself does not break the storefront', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, get: () => { throw new DOMException('denied', 'SecurityError'); } });
+    try {
+        expect(recallLocale()).toBeNull();
+        expect(() => rememberLocale('ru')).not.toThrow();
+        expect(recallOrderToken()).toBeNull();
+        expect(rememberOrderToken(TOKEN)).toBe(false);
+        expect(() => forgetOrderToken()).not.toThrow();
+    } finally {
+        if (original) Object.defineProperty(window, 'localStorage', original);
+    }
+});
 
 test('a token from the address is stored and hidden only on a top-level page', () => {
     const storage = memoryStorage();
@@ -58,13 +94,12 @@ test('inside a frame the token stays in the address and storage is not trusted',
     const storage = memoryStorage();
     expect(resolveOrderToken({ hash: `#order=${TOKEN}`, isTopLevel: false, storage })).toEqual({ token: TOKEN, canHideFromAddress: false });
     expect(storage.getItem('ddc-ticket-order')).toBeNull();
-    storage.setItem('ddc-ticket-order', TOKEN);
+    rememberOrderToken(TOKEN, storage);
     expect(resolveOrderToken({ hash: '', isTopLevel: false, storage }).token).toBeNull();
 });
 
 test('a top-level page with blocked storage keeps the token in the address', () => {
-    const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
-    expect(resolveOrderToken({ hash: `#order=${TOKEN}`, isTopLevel: true, storage: blocked })).toEqual({ token: TOKEN, canHideFromAddress: false });
+    expect(resolveOrderToken({ hash: `#order=${TOKEN}`, isTopLevel: true, storage: blockedStorage })).toEqual({ token: TOKEN, canHideFromAddress: false });
 });
 
 test('the buyer language survives the trip to the payment page', () => {

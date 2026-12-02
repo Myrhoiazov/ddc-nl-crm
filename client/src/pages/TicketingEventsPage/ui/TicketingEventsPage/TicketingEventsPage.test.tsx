@@ -337,3 +337,16 @@ test('the paid summary counts only paid orders', () => {
     expect([summary.paid.length, summary.other.length, summary.tickets, summary.totalCents]).toEqual([1, 1, 2, 9000]);
     expect(summarizePaid([]).tickets).toBe(0);
 });
+
+test('renaming an event refreshes the title in the open session panel', async () => {
+    await openSessionPanel();
+    getMock.mockImplementation((url: string) => Promise.resolve({
+        data: /\/sessions\/7$/.test(url) ? { ...session, event: { id: 3, title: 'Летний концерт' } } : respond(url),
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+    fireEvent.change(screen.getAllByLabelText('Название события')[0], { target: { value: 'Летний концерт' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    expect(await screen.findByRole('heading', { name: 'Летний концерт' })).toBeInTheDocument();
+});

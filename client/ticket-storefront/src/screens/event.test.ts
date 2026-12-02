@@ -4,7 +4,9 @@ import type { PublicEvent, PublicEventSession } from '../types';
 import { availabilityLabel, buildEventView, renderEventScreen } from './event';
 import { describeFailure } from './state';
 
-const context = createTestContext('en');
+let context = createTestContext('en');
+
+beforeEach(() => { context = createTestContext('en'); });
 
 const session = (overrides: Partial<PublicEventSession> = {}): PublicEventSession => ({
     id: 7,

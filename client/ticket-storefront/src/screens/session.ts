@@ -1,4 +1,4 @@
-import { createHold, fetchSession } from '../api';
+import { createHold, fetchSession, releaseHold } from '../api';
 import { describeHoldFailure, type HoldFailure } from '../cart/hold-outcome';
 import { holdRefFor, type HoldRef } from '../cart/hold-ref';
 import type { ScreenContext } from '../context';
@@ -184,8 +184,10 @@ async function reserveSeats(screen: SessionScreen) {
     screen.notice.textContent = '';
     renderSummary(screen);
     try {
-        await createHold({ sessionId: state.session.id, ...holdRef });
+        const hold = await createHold({ sessionId: state.session.id, ...holdRef });
         if (context.scope.alive) context.navigate(context.links.cart(state.session.id, holdRef));
+        // Покупатель ушёл с экрана, не дождавшись ответа: созданное удержание отпускается.
+        else void releaseHold(hold.holdToken).catch(() => undefined);
     } catch (error) {
         if (context.scope.alive) await handleHoldFailure(screen, describeHoldFailure(error));
     }

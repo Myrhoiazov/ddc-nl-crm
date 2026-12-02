@@ -143,12 +143,18 @@ const submit = (parts: FormParts, options: CheckoutFormOptions) => {
     void placeOrder(parts, options);
 };
 
-export const createCheckoutForm = (options: CheckoutFormOptions): HTMLFormElement => {
+export interface CheckoutForm {
+    element: HTMLFormElement;
+    // Заказ сейчас оформляется: его исход решает ответ сервера, а не таймер и не кнопки экрана.
+    isSubmitting(): boolean;
+}
+
+export const createCheckoutForm = (options: CheckoutFormOptions): CheckoutForm => {
     const parts = buildParts(options);
     assemble(parts, options);
     parts.form.addEventListener('submit', (event) => {
         event.preventDefault();
         submit(parts, options);
     });
-    return parts.form;
+    return { element: parts.form, isSubmitting: () => parts.submit.disabled };
 };

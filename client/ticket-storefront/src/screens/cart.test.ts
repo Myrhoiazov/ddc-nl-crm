@@ -224,3 +224,66 @@ test('a service fee is shown in the cart before the order is placed', async () =
     ]);
     context.scope.dispose();
 });
+
+test('a cart restored with no time left returns to the plan once, not every second', async () => {
+    mockApi({
+        '/config': { status: 200, body: config },
+        '/sessions/7/holds': { status: 201, body: { ...hold, expiresAt: '2027-03-01T10:00:00.400Z' } },
+        '/sessions/7': { status: 200, body: testSession() },
+    });
+    const { context } = await openCart();
+
+    await jest.advanceTimersByTimeAsync(5_000);
+
+    expect(context.navigate).toHaveBeenCalledTimes(1);
+});
+
+test('an order placed as the timer runs out is not lost to the expiry', async () => {
+    let answerOrder: (value: unknown) => void = () => {};
+    const fetchMock = happyApi();
+    const respond = fetchMock.getMockImplementation() as (url: string) => Promise<unknown>;
+    fetchMock.mockImplementation((url: string) => (
+        url.endsWith('/orders') ? new Promise((resolve) => { answerOrder = resolve; }) : respond(url)
+    ));
+    const { container, context } = await openCart();
+    fillForm(container, {});
+    container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    await jest.advanceTimersByTimeAsync(601_000);
+    expect(context.navigate).not.toHaveBeenCalled();
+
+    answerOrder({ ok: true, status: 201, json: async () => ({ order, orderToken: ORDER_TOKEN }), headers: new Headers() });
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(context.navigate).toHaveBeenCalledTimes(1);
+    expect(context.navigate).toHaveBeenCalledWith(`?step=order#order=${ORDER_TOKEN}`, { replace: true });
+});
+
+test('cancel is ignored while the order is being placed', async () => {
+    const fetchMock = happyApi();
+    const respond = fetchMock.getMockImplementation() as (url: string) => Promise<unknown>;
+    fetchMock.mockImplementation((url: string) => (url.endsWith('/orders') ? new Promise(() => {}) : respond(url)));
+    const { container, context } = await openCart();
+    fillForm(container, {});
+    container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    container.querySelector<HTMLButtonElement>('.button--secondary')?.click();
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(releaseCalls(fetchMock)).toHaveLength(0);
+    expect(context.navigate).not.toHaveBeenCalled();
+});
+
+test('a hold confirmed after the buyer left the loading cart is released', async () => {
+    const fetchMock = happyApi();
+    const container = document.createElement('main');
+    const context = createTestContext('en');
+
+    const pending = renderCartScreen(container, context, params);
+    context.scope.dispose();
+    await pending;
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(releaseCalls(fetchMock)).toHaveLength(1);
+    expect(container.querySelector('.cart')).toBeNull();
+});
