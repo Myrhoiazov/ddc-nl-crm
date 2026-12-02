@@ -76,6 +76,8 @@ export interface StorefrontConfig {
     // Сервисный сбор за заказ; окончательную сумму всё равно считает сервер.
     feeCents: number;
     termsUrl: string | null;
+    // Сайты, которым витрина во фрейме сообщает свою высоту.
+    embedOrigins: string[];
     locales: string[];
 }
 

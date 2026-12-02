@@ -109,6 +109,23 @@ const buildJs = async () => {
     return { name, source: await readFile(resolve(temporaryOutput, name)) };
 };
 
+// Скрипт для страницы сайта: имя без хеша, его подключает шорткод WordPress.
+const HOST_SCRIPT_NAME = 'embed.js';
+
+const buildHostScript = async () => {
+    const result = await build({
+        entryPoints: [resolve(sourceRoot, 'embed/host.ts')],
+        bundle: true,
+        minify: true,
+        format: 'iife',
+        platform: 'browser',
+        target: ['es2018'],
+        outfile: resolve(temporaryOutput, HOST_SCRIPT_NAME),
+        metafile: true,
+    });
+    assertOwnSourcesOnly(result.metafile);
+};
+
 const assertWithinBudget = (parts) => {
     const gzipBytes = parts.reduce((total, part) => total + gzipSync(part).length, 0);
     if (gzipBytes > BUNDLE_BUDGET_BYTES) {
@@ -121,6 +138,7 @@ const writeDestination = async (destination, files) => {
     await rm(destination, { recursive: true, force: true });
     await mkdir(destination, { recursive: true });
     await cp(resolve(temporaryOutput, files.jsName), resolve(destination, files.jsName));
+    await cp(resolve(temporaryOutput, HOST_SCRIPT_NAME), resolve(destination, HOST_SCRIPT_NAME));
     await writeFile(resolve(destination, files.cssName), files.css);
     await writeFile(resolve(destination, 'index.html'), files.html);
 };
@@ -134,6 +152,7 @@ const main = async () => {
     const css = await buildCss();
     const cssName = `app-${createHash('sha256').update(css).digest('hex').slice(0, 10)}.css`;
     const js = await buildJs();
+    await buildHostScript();
     const template = await readFile(resolve(sourceRoot, 'index.html'), 'utf8');
     const html = template.replace('__APP_CSS__', cssName).replace('__APP_JS__', js.name);
     const gzipBytes = assertWithinBudget([js.source, css, html]);

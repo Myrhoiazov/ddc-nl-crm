@@ -15,6 +15,12 @@ export const readFrameAncestors = (env: Env = process.env): string => {
     return sources.length > 0 && sources.every((source) => SOURCE_PATTERN.test(source)) ? sources.join(' ') : SELF_ONLY;
 };
 
+// Сайты, с которыми витрина во фрейме обменивается сообщениями (высота фрейма). Это тот же
+// список, что и frame-ancestors, без ключевых слов CSP: 'self' — не чужой сайт.
+export const readEmbedOrigins = (env: Env = process.env): string[] => (
+    readFrameAncestors(env).split(' ').filter((source) => !source.startsWith("'") && !source.includes('*'))
+);
+
 export const withFrameAncestors = (policy: string, ancestors: string): string => {
     const kept = policy.split(';').map((directive) => directive.trim())
         .filter((directive) => directive && !directive.startsWith('frame-ancestors'));

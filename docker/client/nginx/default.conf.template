@@ -21,6 +21,13 @@ server {
         return 301 /tickets/;
     }
 
+    # Скрипт для страницы сайта, которая встраивает витрину. Имя без хеша (его подключает шорткод
+    # WordPress), поэтому кэш короткий, а не годовой, как у остальной статики.
+    location = /tickets/embed.js {
+        add_header Cache-Control "public, max-age=300";
+        try_files $uri =404;
+    }
+
     location /tickets/ {
         add_header Content-Security-Policy "frame-ancestors ${TICKETING_FRAME_ANCESTORS}" always;
         add_header X-Content-Type-Options "nosniff" always;

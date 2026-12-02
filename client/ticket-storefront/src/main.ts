@@ -2,6 +2,7 @@ import { ApiError } from './api';
 import { createScope, type DisposableScope, type NavigateOptions, type ScreenContext } from './context';
 import { messagesFor } from './i18n';
 import { formatHoldRef, parseHoldRef } from './cart/hold-ref';
+import { connectToHost } from './embed/frame';
 import { buildStorefrontQuery, isDarkTheme, readStorefrontParams, type StorefrontParams } from './params';
 import { formatOrderRef, recallLocale, resolveOrderToken } from './order/order-ref';
 import { renderCartScreen } from './screens/cart';
@@ -14,6 +15,7 @@ const DARK_THEME_CLASS = 'app_dark_theme';
 const HTTP_NOT_FOUND = 404;
 
 const app = document.getElementById('app');
+const embed = connectToHost();
 let scope: DisposableScope | null = null;
 
 // При первой загрузке фокус не трогаем: витрина встроена в чужую страницу. После перехода внутри
@@ -43,6 +45,7 @@ const navigate = (url: string, options: NavigateOptions = {}) => {
     focusNextScreen = true;
     showCurrentScreen();
     window.scrollTo(0, 0);
+    embed.screenChanged();
 };
 
 const createContext = (params: StorefrontParams, screenScope: DisposableScope): ScreenContext => ({

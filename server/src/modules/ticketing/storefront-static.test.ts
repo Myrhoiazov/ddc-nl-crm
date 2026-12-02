@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { applyStorefrontHeaders, readFrameAncestors, withFrameAncestors, withSource } from './storefront-static';
+import {
+    applyStorefrontHeaders, readEmbedOrigins, readFrameAncestors, withFrameAncestors, withSource,
+} from './storefront-static';
 
 const response = (headers: Record<string, string>) => ({
     headers,
@@ -63,4 +65,13 @@ test('the storefront policy additionally allows the Turnstile script and frame',
     assert.match(headers['Content-Security-Policy'], /script-src 'self' https:\/\/telegram\.org https:\/\/challenges\.cloudflare\.com;/);
     assert.match(headers['Content-Security-Policy'], /frame-src 'self' blob: https:\/\/challenges\.cloudflare\.com;/);
     assert.match(headers['Content-Security-Policy'], /script-src-attr 'none';frame-ancestors 'self'$/);
+});
+
+test('embed origins are the concrete sites from the frame-ancestors list', () => {
+    assert.deepEqual(readEmbedOrigins({}), []);
+    assert.deepEqual(
+        readEmbedOrigins({ TICKETING_FRAME_ANCESTORS: "'self' https://talentcenterddc.nl http://localhost:8080 https://*.example.com" }),
+        ['https://talentcenterddc.nl', 'http://localhost:8080'],
+    );
+    assert.deepEqual(readEmbedOrigins({ TICKETING_FRAME_ANCESTORS: 'https://site.example; script-src *' }), []);
 });

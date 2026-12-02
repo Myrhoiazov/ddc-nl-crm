@@ -375,3 +375,6 @@ h1:focus { outline: none; }
 .notice--neutral:not(:empty) { border-color: var(--card-border-redesigned); background: var(--sidebar-hover-bg-redesigned); color: var(--sidebar-text-hover-redesigned); }
 .notice--success:not(:empty) { border-color: var(--success-text-redesigned); background: var(--success-bg-redesigned); color: var(--success-text-redesigned); }
 .order .notice { margin-top: 0; }
+
+/* Во фрейме сайта высотой управляет сайт: своей полосы прокрутки у витрины нет. */
+html.embedded, html.embedded body { overflow: hidden; }
