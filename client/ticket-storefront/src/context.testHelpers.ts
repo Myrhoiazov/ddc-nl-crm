@@ -2,14 +2,17 @@ import { createScope, type ScreenContext } from './context';
 import { messagesFor } from './i18n';
 import type { Locale } from './types';
 
-export const createTestContext = (locale: Locale = 'en'): ScreenContext & { navigate: jest.Mock; takeNotice: jest.Mock } => ({
+export const createTestContext = (locale: Locale = 'en'): ScreenContext & { navigate: jest.Mock; takeNotice: jest.Mock; leaveTo: jest.Mock } => ({
     locale,
     messages: messagesFor(locale),
     links: {
         event: () => '?event=spring-gala',
         session: (sessionId) => `?event=spring-gala&session=${sessionId}`,
         cart: (sessionId, hold) => `?event=spring-gala&session=${sessionId}&step=cart#hold=${hold.requestKey}&seats=${hold.seatIds.join('.')}`,
+        order: (orderToken) => `?step=order#order=${orderToken}`,
+        pay: (orderToken) => `?step=pay#order=${orderToken}`,
     },
+    leaveTo: jest.fn(),
     navigate: jest.fn(),
     onShown: jest.fn(),
     takeNotice: jest.fn().mockReturnValue(null),

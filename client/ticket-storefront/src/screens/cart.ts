@@ -1,13 +1,14 @@
-import { createHold, fetchSession, releaseHold } from '../api';
+import { createHold, fetchConfig, fetchSession, releaseHold } from '../api';
 import { describeHoldFailure } from '../cart/hold-outcome';
 import type { HoldRef } from '../cart/hold-ref';
 import { crossedMark, formatCountdown, remainingSeconds } from '../cart/timer';
+import { createCheckoutForm } from '../checkout/form';
 import type { ScreenContext } from '../context';
 import { h, replaceContent } from '../dom';
 import { fill, formatPrice, formatSessionDate, formatSessionTime, pluralize } from '../format';
 import { seatName } from '../map/labels';
 import { selectionTotalCents } from '../map/selection';
-import type { PublicSeat, PublicSession, SeatHold } from '../types';
+import type { PublicSeat, PublicSession, SeatHold, StorefrontConfig } from '../types';
 import { describeFailure, renderFailure, renderLoading } from './state';
 
 // Корзина: места удержаны за покупателем, идёт таймер. Экран всегда восстанавливается из
@@ -21,6 +22,7 @@ export interface CartParams {
 interface Cart {
     session: PublicSession;
     hold: SeatHold;
+    config: StorefrontConfig;
 }
 
 const TICK_MS = 1000;
@@ -42,15 +44,33 @@ const renderSeatLine = (seat: PublicSeat, cart: Cart, context: ScreenContext): H
     );
 };
 
+const sumLine = (label: string, value: string, total = false): HTMLElement => h(
+    'p', { class: total ? 'order__sum order__sum--total' : 'order__sum' }, h('span', {}, label), h('strong', {}, value),
+);
+
+// Сбор за заказ виден до оформления: в заказе покупателя не должна ждать другая сумма.
+const renderTotals = (cart: Cart, context: ScreenContext): HTMLElement => {
+    const { messages, locale } = context;
+    const subtotal = selectionTotalCents(cart.hold.seatIds, cart.session);
+    const fee = cart.config.feeCents;
+    const money = (cents: number) => formatPrice(cents, cart.session.currency, locale);
+    return h(
+        'div',
+        { class: 'order__totals' },
+        fee > 0 && sumLine(messages.orderSubtotal, money(subtotal)),
+        fee > 0 && sumLine(messages.orderFee, money(fee)),
+        sumLine(messages.orderTotal, money(subtotal + fee), true),
+    );
+};
+
 const renderSeats = (cart: Cart, context: ScreenContext): HTMLElement => {
     const seats = cart.session.seats.filter((seat) => cart.hold.seatIds.includes(seat.id));
-    const total = formatPrice(selectionTotalCents(cart.hold.seatIds, cart.session), cart.session.currency, context.locale);
     return h(
         'section',
         { class: 'cart' },
         h('h2', { class: 'cart__heading' }, context.messages.cartHeading),
         h('ul', { class: 'cart__lines' }, ...seats.map((seat) => renderSeatLine(seat, cart, context))),
-        h('p', { class: 'cart__total' }, h('strong', {}, fill(context.messages.selectionTotal, { price: total }))),
+        renderTotals(cart, context),
     );
 };
 
@@ -112,11 +132,21 @@ export const showCart = (container: HTMLElement, context: ScreenContext, cart: C
     const display = h('strong', { class: 'cart-timer__time', attrs: { role: 'timer' } });
     const announcer = h('p', { class: 'visually-hidden', attrs: { role: 'status' } });
 
+    const form = createCheckoutForm({
+        context,
+        config: cart.config,
+        holdToken: cart.hold.holdToken,
+        // Заказ создан: удержание стало заказом, отпускать его при уходе с экрана нельзя.
+        onOrdered: ({ orderToken }) => leave(() => context.navigate(context.links.order(orderToken), { replace: true })),
+        onHoldGone: () => leave(() => returnToSeats(context, cart.session.id)),
+    });
+
     replaceContent(
         container,
         renderHeader(cart, context),
         h('p', { class: 'cart-timer' }, h('span', {}, messages.cartTimer), display),
         renderSeats(cart, context),
+        form,
         cancel,
         announcer,
     );
@@ -146,8 +176,10 @@ export const renderCartScreen = async (container: HTMLElement, context: ScreenCo
     }
     renderLoading(container, context);
     try {
-        const [session, hold] = await Promise.all([fetchSession(sessionId), createHold({ sessionId, ...holdRef })]);
-        if (context.scope.alive) showCart(container, context, { session, hold });
+        const [session, hold, config] = await Promise.all([
+            fetchSession(sessionId), createHold({ sessionId, ...holdRef }), fetchConfig(),
+        ]);
+        if (context.scope.alive) showCart(container, context, { session, hold, config });
     } catch (error) {
         if (context.scope.alive) showCartFailure(container, context, { params, error });
     }

@@ -334,5 +334,40 @@ h1:focus { outline: none; }
 }
 
 .cart__category { color: var(--sidebar-text-redesigned); font-size: 0.9375rem; }
-.cart__line strong, .cart__total { font-variant-numeric: tabular-nums; }
-.cart__total { font-size: 1.125rem; text-align: right; }
+.cart__line strong { font-variant-numeric: tabular-nums; }
+
+.checkout { display: grid; gap: 0.875rem; margin-bottom: 0.75rem; }
+.field { display: grid; gap: 0.25rem; }
+.field label { font-weight: 600; }
+
+.field__input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--card-border-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+    background: var(--sidebar-bg-redesigned);
+    color: var(--sidebar-text-hover-redesigned);
+    /* 16px и больше: иначе iOS увеличивает страницу при фокусе на поле. */
+    font: inherit;
+    font-size: 1rem;
+}
+
+.field__input:focus-visible { outline: 3px solid var(--primary-redesigned); outline-offset: 1px; }
+.field__input[aria-invalid="true"] { border-color: var(--danger-text-redesigned); }
+.field__hint { color: var(--sidebar-text-redesigned); font-size: 0.875rem; }
+.field__error { color: var(--danger-text-redesigned); font-size: 0.875rem; }
+.field__error:empty { display: none; }
+.field__check { display: flex; gap: 0.625rem; align-items: flex-start; font-weight: 400; cursor: pointer; }
+.field__check input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accent-color: var(--primary-redesigned); }
+.field__check a { color: var(--primary-redesigned); }
+.captcha { min-height: 4.0625rem; }
+
+.order { display: grid; gap: 1rem; }
+.order__totals { display: grid; gap: 0.375rem; }
+.order__sum { display: flex; gap: 1rem; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.order__sum strong { font-weight: 400; }
+.order__sum--total { font-size: 1.125rem; }
+.order__sum--total strong { font-weight: 700; }
+.order__pay { display: grid; gap: 0.75rem; }
+.order__deadline, .order__status { color: var(--sidebar-text-redesigned); }

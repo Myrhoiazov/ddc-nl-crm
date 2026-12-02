@@ -19,10 +19,19 @@ const mockApi = (replies: Record<string, Reply>) => {
     return fetchMock;
 };
 
-const happyApi = () => mockApi({
+const config = { captchaSiteKey: null, termsVersion: '1', feeCents: 0, termsUrl: 'https://site.example/terms', locales: ['nl', 'en', 'ru', 'uk'] };
+const order = {
+    number: 'T-7K2M9QXA', status: 'PENDING_PAYMENT', subtotalCents: 7000, feeCents: 0, totalCents: 7000, currency: 'EUR',
+    paymentDeadlineAt: '2027-03-01T10:20:00.000Z', checkoutUrl: 'https://pay.example/checkout', items: [],
+};
+const ORDER_TOKEN = 'o'.repeat(43);
+
+const happyApi = (extra: Record<string, Reply> = {}) => mockApi({
+    '/config': { status: 200, body: config },
     '/sessions/7/holds': { status: 201, body: hold },
     '/sessions/7': { status: 200, body: testSession() },
     '/holds/release': { status: 204, body: null },
+    ...extra,
 });
 
 const openCart = async () => {
@@ -46,7 +55,7 @@ test('the cart restores the hold from its reference and lists seats with the tot
     expect([...container.querySelectorAll('.cart__line')].map((line) => line.textContent)).toEqual([
         'Row 1, seat 1VIP€45.00', 'Row 1, seat 3Standard€25.00',
     ]);
-    expect(container.querySelector('.cart__total')?.textContent).toBe('Total €70.00');
+    expect([...container.querySelectorAll('.order__sum')].map((line) => line.textContent)).toEqual(['To pay€70.00']);
     expect(container.querySelector('[role="timer"]')?.textContent).toBe('10:00');
     context.scope.dispose();
 });
@@ -104,6 +113,7 @@ test('a hold that ended on the server sends the buyer back to the plan', async (
     mockApi({
         '/sessions/7/holds': { status: 409, body: { reason: 'REQUEST_KEY_REUSED' } },
         '/sessions/7': { status: 200, body: testSession() },
+        '/config': { status: 200, body: config },
     });
     const { container, context } = await openCart();
 
@@ -119,4 +129,98 @@ test('a network failure offers a retry and a missing reference returns to the pl
     const context = createTestContext('en');
     await renderCartScreen(document.createElement('main'), context, { sessionId: 7, holdRef: null });
     expect(context.navigate).toHaveBeenCalledWith('?event=spring-gala&session=7', expect.objectContaining({ replace: true }));
+});
+
+const fillForm = (container: HTMLElement, values: { name?: string; email?: string; terms?: boolean }) => {
+    container.querySelector<HTMLInputElement>('#buyer-name')!.value = values.name ?? 'Anna de Vries';
+    container.querySelector<HTMLInputElement>('#buyer-email')!.value = values.email ?? ' Anna@Example.com ';
+    container.querySelector<HTMLInputElement>('#buyer-terms')!.checked = values.terms ?? true;
+};
+
+const submitForm = async (container: HTMLElement) => {
+    container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await jest.advanceTimersByTimeAsync(0);
+};
+
+const orderCalls = (fetchMock: jest.Mock) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/orders'));
+
+test('the form links to the terms page and names each invalid field', async () => {
+    const fetchMock = happyApi();
+    const { container, context } = await openCart();
+    document.body.append(container);
+    expect(container.querySelector('.field__check a')?.getAttribute('href')).toBe('https://site.example/terms');
+    expect(container.querySelector('#buyer-phone')).toBeNull();
+
+    fillForm(container, { name: ' ', email: 'not-an-email', terms: false });
+    await submitForm(container);
+
+    expect([...container.querySelectorAll('.field__error')].map((error) => error.textContent)).toEqual([
+        'Enter your name.', 'Enter a valid email address.', 'Agree to the terms to continue.',
+    ]);
+    expect(container.querySelector('#buyer-email')?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement?.id).toBe('buyer-name');
+    expect(orderCalls(fetchMock)).toHaveLength(0);
+    container.remove();
+    context.scope.dispose();
+});
+
+test('a valid form places one order from the hold and opens it without releasing the seats', async () => {
+    const fetchMock = happyApi({ '/orders': { status: 201, body: { order, orderToken: ORDER_TOKEN } } });
+    const { container, context } = await openCart();
+    fillForm(container, {});
+
+    container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(orderCalls(fetchMock)).toHaveLength(1);
+    expect(JSON.parse(String((orderCalls(fetchMock)[0][1] as RequestInit).body))).toEqual({
+        holdToken: hold.holdToken, buyer: { name: 'Anna de Vries', email: 'anna@example.com', locale: 'en' }, acceptTerms: true,
+    });
+    expect(context.navigate).toHaveBeenCalledWith(`?step=order#order=${ORDER_TOKEN}`, { replace: true });
+    context.scope.dispose();
+    expect(releaseCalls(fetchMock)).toHaveLength(0);
+});
+
+test.each([
+    [403, 'The check did not pass. Please try again.'],
+    [409, 'Ticket sales for this performance are closed.'],
+    [429, 'It is very busy right now. Please try again in a minute.'],
+    [503, 'Payment is not possible right now. Please try again in a few minutes.'],
+    [400, 'Check your details and try again.'],
+    [500, 'The order could not be placed. Please try again.'],
+])('a %i refusal is explained and the entered details stay', async (status, text) => {
+    happyApi({ '/orders': { status, body: {} } });
+    const { container, context } = await openCart();
+    fillForm(container, {});
+
+    await submitForm(container);
+
+    expect(container.querySelector('form [role="alert"]')?.textContent).toBe(text);
+    expect(container.querySelector<HTMLInputElement>('#buyer-name')?.value).toBe('Anna de Vries');
+    expect(container.querySelector<HTMLButtonElement>('form button')?.disabled).toBe(false);
+    expect(context.navigate).not.toHaveBeenCalled();
+    context.scope.dispose();
+});
+
+test('an expired hold at checkout returns the buyer to the plan', async () => {
+    happyApi({ '/orders': { status: 410, body: { reason: 'HOLD_NOT_ACTIVE' } } });
+    const { container, context } = await openCart();
+    fillForm(container, {});
+
+    await submitForm(container);
+
+    expect(context.navigate).toHaveBeenCalledWith('?event=spring-gala&session=7', {
+        notice: 'The reservation has expired. Please choose your seats again.', replace: true,
+    });
+});
+
+test('a service fee is shown in the cart before the order is placed', async () => {
+    happyApi({ '/config': { status: 200, body: { ...config, feeCents: 150 } } });
+    const { container, context } = await openCart();
+
+    expect([...container.querySelectorAll('.order__sum')].map((line) => line.textContent)).toEqual([
+        'Tickets€70.00', 'Service fee€1.50', 'To pay€71.50',
+    ]);
+    context.scope.dispose();
 });

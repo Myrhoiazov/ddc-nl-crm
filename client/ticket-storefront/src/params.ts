@@ -7,11 +7,16 @@ export const DEFAULT_LOCALE: Locale = 'nl';
 
 export type Theme = 'light' | 'dark' | 'auto';
 
+// Шаги витрины: карта мест, корзина с удержанием, заказ и переход к оплате.
+const STEPS = ['seats', 'cart', 'order', 'pay'] as const;
+
+export type StorefrontStep = typeof STEPS[number];
+
 export interface StorefrontParams {
     eventSlug: string | null;
     sessionId: number | null;
     // Шаг внутри сеанса: карта мест или корзина с удержанием.
-    step: 'seats' | 'cart';
+    step: StorefrontStep;
     locale: Locale;
     theme: Theme;
 }
@@ -44,7 +49,7 @@ export const readStorefrontParams = (search: string): StorefrontParams => {
     return {
         eventSlug: resolveSlug(query.get('event')),
         sessionId: resolveSessionId(query.get('session')),
-        step: query.get('step') === 'cart' ? 'cart' : 'seats',
+        step: STEPS.find((step) => step === query.get('step')) ?? 'seats',
         locale: resolveLocale(query.get('lang')),
         theme: resolveTheme(query.get('theme')),
     };
@@ -55,11 +60,11 @@ export const isDarkTheme = (theme: Theme, systemPrefersDark: boolean): boolean =
 );
 
 // Ссылка на экран витрины: язык и тема переходят вместе с покупателем.
-export const buildStorefrontQuery = (params: StorefrontParams, sessionId: number | null, step: StorefrontParams['step'] = 'seats'): string => {
+export const buildStorefrontQuery = (params: StorefrontParams, sessionId: number | null, step: StorefrontStep = 'seats'): string => {
     const query = new URLSearchParams();
     if (params.eventSlug) query.set('event', params.eventSlug);
     if (sessionId !== null) query.set('session', String(sessionId));
-    if (step === 'cart') query.set('step', step);
+    if (step !== 'seats') query.set('step', step);
     query.set('lang', params.locale);
     if (params.theme !== 'auto') query.set('theme', params.theme);
     return `?${query.toString()}`;

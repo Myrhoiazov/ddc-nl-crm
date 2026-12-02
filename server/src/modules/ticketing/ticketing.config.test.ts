@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTicketEmailEnabled, readTicketOrderUrl, readTicketSmtpConfig } from './ticketing.config';
+import { isTicketEmailEnabled, readTicketOrderUrl, readTicketSmtpConfig, readTermsUrl } from './ticketing.config';
 
 test('ticket email is opt-in', () => {
     assert.equal(isTicketEmailEnabled({}), false);
@@ -56,4 +56,12 @@ test('recovery links use the order page, falling back to the payment return URL'
         'https://tickets.example.test/order',
     );
     assert.equal(readTicketOrderUrl({ TICKETING_ORDER_URL: 'http://insecure.test/order' }), null);
+});
+
+test('the terms page must be an https address without credentials', () => {
+    assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'https://site.example/voorwaarden' }), 'https://site.example/voorwaarden');
+    assert.equal(readTermsUrl({}), null);
+    assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'http://site.example/voorwaarden' }), null);
+    assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'javascript:alert(1)' }), null);
+    assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'https://user:pass@site.example/' }), null);
 });

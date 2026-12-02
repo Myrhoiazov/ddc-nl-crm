@@ -367,16 +367,23 @@ test('the storefront reads a published event by slug and hides drafts', { skip }
 
 test('the storefront config exposes languages and terms but no secrets', { skip }, async () => {
     const open = await (await fetch(`${base}/config`)).json();
-    assert.deepEqual(open, { captchaSiteKey: null, termsVersion: '1', locales: ['nl', 'en', 'ru', 'uk'] });
+    assert.deepEqual(open, { captchaSiteKey: null, termsVersion: '1', feeCents: 0, termsUrl: null, locales: ['nl', 'en', 'ru', 'uk'] });
 
-    Object.assign(process.env, { TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'turnstile-secret', TICKETING_TERMS_VERSION: '2027-01' });
+    Object.assign(process.env, {
+        TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'turnstile-secret', TICKETING_TERMS_VERSION: '2027-01',
+        TICKETING_TERMS_URL: 'https://site.example/voorwaarden', TICKETING_FEE_CENTS: '150',
+    });
     try {
         const text = await (await fetch(`${base}/config`)).text();
-        assert.deepEqual(JSON.parse(text), { captchaSiteKey: 'site-key', termsVersion: '2027-01', locales: ['nl', 'en', 'ru', 'uk'] });
+        assert.deepEqual(JSON.parse(text), {
+            captchaSiteKey: 'site-key', termsVersion: '2027-01', feeCents: 150, termsUrl: 'https://site.example/voorwaarden', locales: ['nl', 'en', 'ru', 'uk'],
+        });
         assert.equal(text.includes('turnstile-secret'), false);
     } finally {
         Object.assign(process.env, { TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' });
         delete process.env.TICKETING_TERMS_VERSION;
+        delete process.env.TICKETING_TERMS_URL;
+        delete process.env.TICKETING_FEE_CENTS;
     }
 });
 

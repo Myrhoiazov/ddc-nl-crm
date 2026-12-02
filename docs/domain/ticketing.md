@@ -166,7 +166,7 @@ publish a draft, change seats of a draft (`POST /seat-maps/:id/seats`), clone a 
 changes nothing. CRM pages: `client/src/pages/TicketingVenuesPage/`, `TicketingEventsPage/`.
 
 Public (buyer), under `/api/v1/ticketing/public` (`public.routes.ts`): storefront settings
-(`GET /config` — Turnstile site key or `null`, terms version, languages), an event by slug with
+(`GET /config` — Turnstile site key or `null`, terms version and page, order fee, languages), an event by slug with
 its public sessions (`GET /events/:slug`), seat map of a session
 (`GET /sessions/:id` — a seat is only `AVAILABLE` or `TAKEN`), hold seats
 (`POST /sessions/:id/holds`), give a hold up (`POST /holds/release`), checkout (`POST /orders`),

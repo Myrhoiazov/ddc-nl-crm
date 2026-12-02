@@ -24,7 +24,7 @@ import { getPublicEvent, getPublicSession } from './public.service';
 import { requestRecoveryDelivery } from './ticket-delivery.commands';
 import { createTicketPdf } from './ticket.pdf.service';
 import { getPaidTicketBundle } from './ticket.service';
-import { readPaymentConfig, readTicketTokenConfig, readTicketingConfig } from './ticketing.config';
+import { readPaymentConfig, readTermsUrl, readTicketTokenConfig, readTicketingConfig } from './ticketing.config';
 import type { HoldServiceDeps } from './ticketing.types';
 import { parsePositiveId } from './venue.schema';
 
@@ -60,11 +60,17 @@ export const getPublicEventController = async (req: Request, res: Response) => {
 
 // Настройки, которые один собранный бандл витрины получает от окружения. Site key Turnstile
 // публичен по своей природе; null означает, что captcha на checkout не требуется.
-export const getPublicConfigController = async (_req: Request, res: Response) => res.json({
-    captchaSiteKey: isCaptchaConfigured() ? captchaSiteKey() : null,
-    termsVersion: resolveOrderSettings(readTicketingConfig().orderSettings).termsVersion,
-    locales: ORDER_LOCALES,
-});
+export const getPublicConfigController = async (_req: Request, res: Response) => {
+    const settings = resolveOrderSettings(readTicketingConfig().orderSettings);
+    return res.json({
+        captchaSiteKey: isCaptchaConfigured() ? captchaSiteKey() : null,
+        termsVersion: settings.termsVersion,
+        // Сбор за заказ покупатель должен видеть до оформления, а не только в готовом заказе.
+        feeCents: settings.feeCents,
+        termsUrl: readTermsUrl(),
+        locales: ORDER_LOCALES,
+    });
+};
 
 export const createHoldController = async (req: Request, res: Response) => {
     const sessionId = parsePositiveId(req.params.sessionId);

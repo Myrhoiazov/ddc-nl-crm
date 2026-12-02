@@ -21,6 +21,15 @@ export const withFrameAncestors = (policy: string, ancestors: string): string =>
     return [...kept, `frame-ancestors ${ancestors}`].join(';');
 };
 
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
+// Captcha на оформлении заказа — скрипт и фрейм Cloudflare Turnstile.
+export const withSource = (policy: string, directive: string, source: string): string => policy
+    .split(';')
+    .map((part) => (part.trim().startsWith(`${directive} `) ? `${part.trim()} ${source}` : part.trim()))
+    .filter(Boolean)
+    .join(';');
+
 export const isStorefrontFile = (filePath: string): boolean => (
     filePath.split(path.sep).slice(-2, -1)[0] === 'tickets'
 );
@@ -33,7 +42,8 @@ interface HeaderTarget {
 
 export const applyStorefrontHeaders = (res: HeaderTarget, filePath: string, env: Env = process.env): void => {
     if (!isStorefrontFile(filePath)) return;
-    const policy = String(res.getHeader('Content-Security-Policy') ?? '');
+    const helmetPolicy = String(res.getHeader('Content-Security-Policy') ?? '');
+    const policy = withSource(withSource(helmetPolicy, 'script-src', TURNSTILE_ORIGIN), 'frame-src', TURNSTILE_ORIGIN);
     res.setHeader('Content-Security-Policy', withFrameAncestors(policy, readFrameAncestors(env)));
     // X-Frame-Options не умеет список сайтов и перекрыл бы frame-ancestors.
     res.removeHeader('X-Frame-Options');

@@ -74,6 +74,9 @@ export const readTicketTokenConfig = (env: Env = process.env): TicketTokenConfig
     return { secret, version };
 };
 
+// Страница условий продажи на сайте: витрина ставит на неё ссылку у согласия покупателя.
+export const readTermsUrl = (env: Env = process.env): string | null => readHttpsUrl(env.TICKETING_TERMS_URL);
+
 // Отправка билетов включается отдельно от продажи: outbox накапливается и без SMTP,
 // а фоновый worker не должен отправлять письма до явного разрешения оператора.
 export const isTicketEmailEnabled = (env: Env = process.env): boolean => env.TICKETING_EMAIL_ENABLED === 'true';

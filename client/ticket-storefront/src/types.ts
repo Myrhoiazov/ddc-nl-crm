@@ -68,3 +68,45 @@ export interface SeatHold {
     // Насколько часы сервера впереди часов устройства.
     clockOffsetMs: number;
 }
+
+export interface StorefrontConfig {
+    // null — captcha на оформлении не требуется (Turnstile не настроен).
+    captchaSiteKey: string | null;
+    termsVersion: string;
+    // Сервисный сбор за заказ; окончательную сумму всё равно считает сервер.
+    feeCents: number;
+    termsUrl: string | null;
+    locales: string[];
+}
+
+export interface OrderItem {
+    seatId: number;
+    sectionLabel: string;
+    rowLabel: string;
+    seatLabel: string;
+    categoryName: string;
+    priceCents: number;
+}
+
+export interface PublicOrder {
+    number: string;
+    status: string;
+    subtotalCents: number;
+    feeCents: number;
+    totalCents: number;
+    currency: string;
+    paymentDeadlineAt: string;
+    checkoutUrl: string | null;
+    items: OrderItem[];
+}
+
+export interface CheckoutRequest {
+    holdToken: string;
+    buyer: { name: string; email: string; locale: Locale };
+    captchaToken: string | null;
+}
+
+export interface CheckoutResult {
+    order: PublicOrder;
+    orderToken: string;
+}

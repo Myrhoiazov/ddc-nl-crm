@@ -7,6 +7,8 @@ export interface StorefrontLinks {
     event(): string;
     session(sessionId: number): string;
     cart(sessionId: number, hold: HoldRef): string;
+    order(orderToken: string): string;
+    pay(orderToken: string): string;
 }
 
 export interface NavigateOptions {
@@ -29,6 +31,8 @@ export interface ScreenContext {
     links: StorefrontLinks;
     navigate(url: string, options?: NavigateOptions): void;
     takeNotice(): string | null;
+    // Уход с витрины на внешнюю страницу (оплата) в том же окне.
+    leaveTo(url: string): void;
     // Экран сообщает, что его содержимое на странице: после перехода фокус уходит на заголовок.
     onShown(container: HTMLElement): void;
     scope: ScreenScope;
