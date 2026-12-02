@@ -1,11 +1,13 @@
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/Button';
+import { ConfirmButton } from '@/shared/ui/ConfirmButton';
+import { EventEditForm } from './EventEditForm';
 import { classNames } from '@/shared/lib/classNames/classNames';
 import s from './TicketingEventsPage.module.scss';
 import { SessionForm } from './SessionForm';
 import { SessionStatusBadge } from './SessionStatusBadge';
-import type { NewSession, SeatMapOption, SessionSummary, TicketEvent } from './ticketingEventsApi';
+import type { EventChanges, NewSession, SeatMapOption, SessionSummary, TicketEvent } from './ticketingEventsApi';
 import { formatDateTime } from './ticketingFormat';
 
 interface SessionRowProps {
@@ -32,7 +34,14 @@ const SessionRow = memo(({ session, isOpen, onOpen }: SessionRowProps) => {
     );
 });
 
-interface EventCardProps {
+// Что персонал может сделать с событием целиком.
+export interface EventManageHandlers {
+    onEditEvent: (eventId: number, changes: EventChanges) => Promise<boolean>;
+    onSetEventHidden: (eventId: number, hidden: boolean) => void;
+    onDeleteEvent: (eventId: number) => void;
+}
+
+interface EventCardProps extends EventManageHandlers {
     event: TicketEvent;
     seatMaps: SeatMapOption[];
     openSessionId: number | null;
@@ -40,31 +49,81 @@ interface EventCardProps {
     onCreateSession: (eventId: number, session: NewSession) => Promise<boolean>;
 }
 
-export const EventCard = memo(({ event, seatMaps, openSessionId, onOpenSession, onCreateSession }: EventCardProps) => {
+type OpenForm = 'none' | 'session' | 'edit';
+
+const EventVisibilityBadge = memo(({ status }: { status: TicketEvent['status'] }) => {
     const { t } = useTranslation();
-    const [isFormOpen, setIsFormOpen] = useState(false);
+    if (status === 'ARCHIVED') return <span className={classNames(s.status, {}, [s.statusClosed])}>{t('Скрыто от покупателей')}</span>;
+    if (status === 'DRAFT') return <span className={s.status}>{t('Не опубликовано')}</span>;
+    return <span className={classNames(s.status, {}, [s.statusOnSale])}>{t('Видно покупателям')}</span>;
+});
+
+interface EventToolbarProps extends Pick<EventManageHandlers, 'onSetEventHidden' | 'onDeleteEvent'> {
+    event: TicketEvent;
+    openForm: OpenForm;
+    onToggleForm: (form: OpenForm) => void;
+}
+
+const EventToolbar = memo(({ event, openForm, onToggleForm, onSetEventHidden, onDeleteEvent }: EventToolbarProps) => {
+    const { t } = useTranslation();
+    const isHidden = event.status === 'ARCHIVED';
+    const toggle = (form: OpenForm) => onToggleForm(openForm === form ? 'none' : form);
+
+    return (
+        <div className={s.actions}>
+            <Button onClick={() => toggle('session')}>{openForm === 'session' ? t('Отмена') : t('Новый сеанс')}</Button>
+            <Button onClick={() => toggle('edit')}>{t('Изменить')}</Button>
+            {event.status !== 'DRAFT' && (
+                <Button onClick={() => onSetEventHidden(event.id, !isHidden)}>
+                    {isHidden ? t('Показать покупателям') : t('Скрыть от покупателей')}
+                </Button>
+            )}
+            <ConfirmButton
+                label={t('Удалить событие')}
+                question={t('Удалить событие и все его сеансы?')}
+                onConfirm={() => onDeleteEvent(event.id)}
+            />
+        </div>
+    );
+});
+
+export const EventCard = memo((props: EventCardProps) => {
+    const { event, seatMaps, openSessionId, onOpenSession, onCreateSession, onEditEvent, onSetEventHidden, onDeleteEvent } = props;
+    const { t } = useTranslation();
+    const [openForm, setOpenForm] = useState<OpenForm>('none');
+    const closeForm = useCallback(() => setOpenForm('none'), []);
 
     const handleCreate = useCallback(async (session: NewSession) => {
         const created = await onCreateSession(event.id, session);
-        if (created) setIsFormOpen(false);
+        if (created) closeForm();
         return created;
-    }, [onCreateSession, event.id]);
+    }, [onCreateSession, event.id, closeForm]);
+    const handleEdit = useCallback((changes: EventChanges) => onEditEvent(event.id, changes), [onEditEvent, event.id]);
 
     return (
         <section className={s.card}>
             <div className={s.cardHeader}>
-                <h2 className={s.cardTitle}>{event.title}</h2>
-                <Button onClick={() => setIsFormOpen((open) => !open)}>
-                    {isFormOpen ? t('Отмена') : t('Новый сеанс')}
-                </Button>
+                <div>
+                    <h2 className={s.cardTitle}>{event.title}</h2>
+                    <EventVisibilityBadge status={event.status} />
+                </div>
+                <EventToolbar
+                    event={event}
+                    openForm={openForm}
+                    onToggleForm={setOpenForm}
+                    onSetEventHidden={onSetEventHidden}
+                    onDeleteEvent={onDeleteEvent}
+                />
             </div>
-            {event.sessions.length === 0 && !isFormOpen && <span className={s.muted}>{t('Сеансов пока нет.')}</span>}
+            <code className={s.shortcode}>{`[ddc_tickets event="${event.slug}"]`}</code>
+            {openForm === 'edit' && <EventEditForm event={event} onSubmit={handleEdit} onCancel={closeForm} />}
+            {event.sessions.length === 0 && openForm !== 'session' && <span className={s.muted}>{t('Сеансов пока нет.')}</span>}
             <ul className={s.sessionList}>
                 {event.sessions.map((session) => (
                     <SessionRow key={session.id} session={session} isOpen={session.id === openSessionId} onOpen={onOpenSession} />
                 ))}
             </ul>
-            {isFormOpen && <SessionForm seatMaps={seatMaps} onSubmit={handleCreate} />}
+            {openForm === 'session' && <SessionForm seatMaps={seatMaps} onSubmit={handleCreate} />}
         </section>
     );
 });

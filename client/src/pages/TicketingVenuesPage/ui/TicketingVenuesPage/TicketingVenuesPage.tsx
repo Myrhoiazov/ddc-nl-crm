@@ -11,9 +11,21 @@ import { SeatMapPreview } from './SeatMapPreview';
 import { VenueCard } from './VenueCard';
 import { useTicketingVenues } from './useTicketingVenues';
 
+// Сервер объясняет отказ кодом причины; здесь он становится понятной персоналу фразой.
+const ActionError = memo(({ reason }: { reason: string }) => {
+    const { t } = useTranslation();
+    const messages: Record<string, string> = {
+        IN_USE: t('По этой схеме уже созданы сеансы: удалить её нельзя. Сначала удалите сеансы.'),
+        NOT_FOUND: t('Запись уже удалена. Обновите страницу.'),
+    };
+
+    return <span className={s.error} role="alert">{messages[reason] ?? t('Не удалось выполнить действие. Попробуйте ещё раз.')}</span>;
+});
+
 const VenuesContent = () => {
     const { t } = useTranslation();
-    const { venues, seatMap, isLoading, loadError, actionError, addVenue, addSeatMap, openSeatMap, ...seatMapActions } = useTicketingVenues();
+    const page = useTicketingVenues();
+    const { venues, seatMap, isLoading, loadError, actionError, addVenue, addSeatMap, openSeatMap, ...seatMapActions } = page;
 
     if (isLoading) return <Skeleton width="100%" height={240} border="14px" />;
     if (loadError) {
@@ -22,7 +34,7 @@ const VenuesContent = () => {
 
     return (
         <>
-            {actionError && <span className={s.error}>{t('Не удалось выполнить действие. Попробуйте ещё раз.')}</span>}
+            {actionError && <ActionError reason={actionError} />}
             {venues.length === 0 && <StateView title={t('Площадок пока нет')} text={t('Добавьте первую площадку ниже.')} />}
             {venues.map((venue) => (
                 <VenueCard
@@ -31,6 +43,8 @@ const VenuesContent = () => {
                     openSeatMapId={seatMap?.id ?? null}
                     onOpenSeatMap={openSeatMap}
                     onCreateSeatMap={addSeatMap}
+                    onEditVenue={page.editVenue}
+                    onDeleteVenue={page.removeVenue}
                 />
             ))}
             {seatMap && (
@@ -41,6 +55,8 @@ const VenuesContent = () => {
                     onPublish={seatMapActions.publish}
                     onClone={seatMapActions.clone}
                     onChangeSeats={seatMapActions.changeSeats}
+                    onRename={page.renameSeatMap}
+                    onDelete={page.removeSeatMap}
                 />
             )}
             <CreateVenueForm onSubmit={addVenue} />

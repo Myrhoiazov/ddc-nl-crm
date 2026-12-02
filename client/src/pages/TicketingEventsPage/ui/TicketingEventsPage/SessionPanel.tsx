@@ -1,10 +1,12 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SeatMapCanvas, type SeatState } from '@/entities/TicketSeatMap';
 import { Button, ButtonTheme } from '@/shared/ui/Button';
+import { ConfirmButton } from '@/shared/ui/ConfirmButton';
+import { SessionEditForm } from './SessionEditForm';
 import s from './TicketingEventsPage.module.scss';
 import { SessionStatusBadge } from './SessionStatusBadge';
-import type { ManualSessionStatus, SessionDetail } from './ticketingEventsApi';
+import type { ManualSessionStatus, SessionChanges, SessionDetail } from './ticketingEventsApi';
 import { formatDateTime, formatMoney } from './ticketingFormat';
 
 interface SessionActionsProps {
@@ -50,9 +52,31 @@ const SessionPrices = memo(({ session }: { session: SessionDetail }) => (
 
 interface SessionPanelProps extends SessionActionsProps {
     session: SessionDetail;
+    onEdit: (sessionId: number, changes: SessionChanges) => Promise<boolean>;
+    onDelete: (sessionId: number) => void;
 }
 
-export const SessionPanel = memo(({ session, onPublish, onChangeStatus }: SessionPanelProps) => {
+type SessionManageProps = Pick<SessionPanelProps, 'session' | 'onEdit' | 'onDelete'>;
+
+// Правка времени, окна продаж и лимита, удаление сеанса.
+const SessionManage = memo(({ session, onEdit, onDelete }: SessionManageProps) => {
+    const { t } = useTranslation();
+    const [isEditing, setIsEditing] = useState(false);
+    const closeForm = useCallback(() => setIsEditing(false), []);
+    const handleEdit = useCallback((changes: SessionChanges) => onEdit(session.id, changes), [onEdit, session.id]);
+
+    return (
+        <>
+            {isEditing && <SessionEditForm key={session.id} session={session} onSubmit={handleEdit} onCancel={closeForm} />}
+            <div className={s.actions}>
+                {!isEditing && <Button onClick={() => setIsEditing(true)}>{t('Изменить сеанс')}</Button>}
+                <ConfirmButton label={t('Удалить сеанс')} question={t('Удалить этот сеанс?')} onConfirm={() => onDelete(session.id)} />
+            </div>
+        </>
+    );
+});
+
+export const SessionPanel = memo(({ session, onPublish, onChangeStatus, onEdit, onDelete }: SessionPanelProps) => {
     const { t } = useTranslation();
     const seatStates = useMemo(
         () => Object.fromEntries(session.seats.map((seat) => [seat.seatId, seat.status])) as Record<number, SeatState>,
@@ -80,6 +104,7 @@ export const SessionPanel = memo(({ session, onPublish, onChangeStatus }: Sessio
                 seatStates={hasInventory ? seatStates : undefined}
             />
             <SessionActions session={session} onPublish={onPublish} onChangeStatus={onChangeStatus} />
+            <SessionManage session={session} onEdit={onEdit} onDelete={onDelete} />
         </section>
     );
 });

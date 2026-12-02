@@ -2,6 +2,8 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SeatMapCanvas, type SeatState } from '@/entities/TicketSeatMap';
 import { Button, ButtonTheme } from '@/shared/ui/Button';
+import { ConfirmButton } from '@/shared/ui/ConfirmButton';
+import { Input } from '@/shared/ui/Input';
 import { classNames } from '@/shared/lib/classNames/classNames';
 import s from './TicketingVenuesPage.module.scss';
 import { SeatEditToolbar } from './SeatEditToolbar';
@@ -65,11 +67,39 @@ const SeatMapFooter = memo(({ seatMap, onPublish, onClone }: SeatMapFooterProps)
     );
 });
 
-interface SeatMapPreviewProps extends SeatMapFooterProps {
+interface SeatMapManageProps {
+    seatMap: SeatMapDetail;
+    onRename: (seatMapId: number, name: string) => Promise<boolean>;
+    onDelete: (seatMapId: number) => void;
+}
+
+// Название — подпись для персонала, его можно менять и у опубликованной схемы.
+const SeatMapManage = memo(({ seatMap, onRename, onDelete }: SeatMapManageProps) => {
+    const { t } = useTranslation();
+    const [name, setName] = useState<string | null>(null);
+    const isRenaming = name !== null;
+    const save = useCallback(async () => {
+        if (name?.trim() && await onRename(seatMap.id, name.trim())) setName(null);
+    }, [name, onRename, seatMap.id]);
+
+    return (
+        <div className={s.formActions}>
+            {isRenaming && <Input label={t('Название схемы')} value={name} onChange={setName} />}
+            {isRenaming && <Button theme={ButtonTheme.BACKGROUND} disabled={!name.trim()} onClick={save}>{t('Сохранить название')}</Button>}
+            {isRenaming
+                ? <Button onClick={() => setName(null)}>{t('Отмена')}</Button>
+                : <Button onClick={() => setName(seatMap.name)}>{t('Переименовать схему')}</Button>}
+            <ConfirmButton label={t('Удалить схему')} question={t('Удалить эту схему зала?')} onConfirm={() => onDelete(seatMap.id)} />
+        </div>
+    );
+});
+
+interface SeatMapPreviewProps extends SeatMapFooterProps, Omit<SeatMapManageProps, 'seatMap'> {
     onChangeSeats: (seatMapId: number, seatIds: number[], change: SeatChange) => Promise<boolean>;
 }
 
-export const SeatMapPreview = memo(({ seatMap, onPublish, onClone, onChangeSeats }: SeatMapPreviewProps) => {
+export const SeatMapPreview = memo((props: SeatMapPreviewProps) => {
+    const { seatMap, onPublish, onClone, onChangeSeats, onRename, onDelete } = props;
     const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
     const isDraft = seatMap.status === 'DRAFT';
     const seatStates = useMemo(() => blockedSeatStates(seatMap), [seatMap]);
@@ -101,6 +131,7 @@ export const SeatMapPreview = memo(({ seatMap, onPublish, onClone, onChangeSeats
                 />
             )}
             <SeatMapFooter seatMap={seatMap} onPublish={onPublish} onClone={onClone} />
+            <SeatMapManage seatMap={seatMap} onRename={onRename} onDelete={onDelete} />
         </section>
     );
 });

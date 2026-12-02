@@ -25,6 +25,10 @@ export interface TicketEvent {
 export interface SessionDetail {
     id: number;
     startsAt: string;
+    doorsAt: string | null;
+    salesStartAt: string | null;
+    salesEndAt: string | null;
+    maxSeatsPerOrder: number;
     status: SessionStatus;
     currency: string;
     event: { id: number; title: string };
@@ -98,4 +102,45 @@ export const postPublishSession = async (sessionId: number) => {
 export const postSessionStatus = async (sessionId: number, status: ManualSessionStatus) => {
     const { data } = await $apiPrivate.post<SessionDetail>(`${BASE}/sessions/${sessionId}/status`, { status });
     return data;
+};
+
+export interface EventChanges {
+    title: string;
+    description: string;
+}
+
+export interface SessionChanges {
+    startsAt: string;
+    doorsAt: string | null;
+    salesStartAt: string | null;
+    salesEndAt: string | null;
+    maxSeatsPerOrder: number;
+}
+
+export const patchEvent = async (eventId: number, changes: EventChanges) => {
+    await $apiPrivate.patch(`${BASE}/events/${eventId}`, changes);
+};
+
+// Скрытое событие для покупателей не существует; заказы и билеты при этом сохраняются.
+export const postEventVisibility = async (eventId: number, hidden: boolean) => {
+    await $apiPrivate.post(`${BASE}/events/${eventId}/visibility`, { hidden });
+};
+
+export const deleteEvent = async (eventId: number) => {
+    await $apiPrivate.delete(`${BASE}/events/${eventId}`);
+};
+
+export const patchSession = async (sessionId: number, changes: SessionChanges) => {
+    const { data } = await $apiPrivate.patch<SessionDetail>(`${BASE}/sessions/${sessionId}`, changes);
+    return data;
+};
+
+export const deleteSession = async (sessionId: number) => {
+    await $apiPrivate.delete(`${BASE}/sessions/${sessionId}`);
+};
+
+// Причина отказа сервера (HAS_ORDERS, INVALID_SALES_WINDOW, ...) или null для сбоя без причины.
+export const readRejectionReason = (error: unknown): string | null => {
+    const reason = (error as { response?: { data?: { reason?: unknown } } })?.response?.data?.reason;
+    return typeof reason === 'string' ? reason : null;
 };

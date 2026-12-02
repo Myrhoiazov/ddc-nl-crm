@@ -36,6 +36,19 @@ const CreateEventForm = memo(({ onSubmit }: { onSubmit: (title: string) => Promi
     );
 });
 
+// Сервер объясняет отказ кодом причины; здесь он становится понятной персоналу фразой.
+const ActionError = memo(({ reason }: { reason: string }) => {
+    const { t } = useTranslation();
+    const messages: Record<string, string> = {
+        HAS_ORDERS: t('По этому сеансу уже есть заказы: удалить его или перенести время нельзя.'),
+        INVALID_SALES_WINDOW: t('Проверьте даты: продажи должны начинаться раньше, чем заканчиваются, и до начала сеанса.'),
+        PRICES_LOCKED: t('Цены можно менять только до открытия продажи.'),
+        NOT_FOUND: t('Запись уже удалена. Обновите страницу.'),
+    };
+
+    return <span className={s.error} role="alert">{messages[reason] ?? t('Не удалось выполнить действие. Попробуйте ещё раз.')}</span>;
+});
+
 const EventsContent = () => {
     const { t } = useTranslation();
     const page = useTicketingEvents();
@@ -47,7 +60,7 @@ const EventsContent = () => {
 
     return (
         <>
-            {page.actionError && <span className={s.error}>{t('Не удалось выполнить действие. Попробуйте ещё раз.')}</span>}
+            {page.actionError && <ActionError reason={page.actionError} />}
             {page.events.length === 0 && <StateView title={t('Событий пока нет')} text={t('Добавьте первое событие ниже.')} />}
             {page.events.map((event) => (
                 <EventCard
@@ -57,9 +70,20 @@ const EventsContent = () => {
                     openSessionId={page.session?.id ?? null}
                     onOpenSession={page.openSession}
                     onCreateSession={page.addSession}
+                    onEditEvent={page.editEvent}
+                    onSetEventHidden={page.setEventHidden}
+                    onDeleteEvent={page.removeEvent}
                 />
             ))}
-            {page.session && <SessionPanel session={page.session} onPublish={page.publish} onChangeStatus={page.changeStatus} />}
+            {page.session && (
+                <SessionPanel
+                    session={page.session}
+                    onPublish={page.publish}
+                    onChangeStatus={page.changeStatus}
+                    onEdit={page.editSession}
+                    onDelete={page.removeSession}
+                />
+            )}
             <CreateEventForm onSubmit={page.addEvent} />
         </>
     );

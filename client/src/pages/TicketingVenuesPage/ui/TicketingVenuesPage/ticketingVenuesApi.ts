@@ -91,3 +91,32 @@ export const postCloneSeatMap = async (seatMapId: number) => {
     const { data } = await $apiPrivate.post<SeatMapDetail>(`${BASE}/seat-maps/${seatMapId}/clone`);
     return data;
 };
+
+export interface VenueChanges {
+    name: string;
+    city: string;
+    address: string;
+}
+
+export const patchVenue = async (venueId: number, changes: VenueChanges) => {
+    await $apiPrivate.patch(`${BASE}/venues/${venueId}`, changes);
+};
+
+export const deleteVenue = async (venueId: number) => {
+    await $apiPrivate.delete(`${BASE}/venues/${venueId}`);
+};
+
+export const patchSeatMapName = async (seatMapId: number, name: string) => {
+    const { data } = await $apiPrivate.patch<SeatMapDetail>(`${BASE}/seat-maps/${seatMapId}`, { name });
+    return data;
+};
+
+export const deleteSeatMap = async (seatMapId: number) => {
+    await $apiPrivate.delete(`${BASE}/seat-maps/${seatMapId}`);
+};
+
+// Причина отказа сервера (IN_USE, NOT_FOUND) или null для сбоя без причины.
+export const readRejectionReason = (error: unknown): string | null => {
+    const reason = (error as { response?: { data?: { reason?: unknown } } })?.response?.data?.reason;
+    return typeof reason === 'string' ? reason : null;
+};

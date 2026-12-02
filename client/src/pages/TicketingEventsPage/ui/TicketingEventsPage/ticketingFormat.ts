@@ -25,3 +25,13 @@ export const localInputToIso = (value: string): string | null => {
     const date = new Date(value);
     return value && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 };
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+// Обратное к localInputToIso: момент времени -> значение <input type="datetime-local"> в местном времени.
+export const isoToLocalInput = (iso: string | null): string => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};

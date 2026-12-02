@@ -152,6 +152,7 @@ export const getSessionDetail = (prisma: PrismaClient, sessionId: number) => pri
     select: {
         id: true,
         startsAt: true,
+        doorsAt: true,
         salesStartAt: true,
         salesEndAt: true,
         status: true,

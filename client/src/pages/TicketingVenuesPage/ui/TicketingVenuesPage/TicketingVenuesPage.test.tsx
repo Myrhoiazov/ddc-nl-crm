@@ -9,13 +9,15 @@ import type { SeatMapDetail, Venue } from './ticketingVenuesApi';
 
 jest.mock('@/shared/api/api', () => ({
     $api: { get: jest.fn() },
-    $apiPrivate: { get: jest.fn(), post: jest.fn() },
+    $apiPrivate: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
     injectStore: jest.fn(),
     csrfActions: { reset: jest.fn() },
 }));
 
 const getMock = $apiPrivate.get as jest.Mock;
 const postMock = $apiPrivate.post as jest.Mock;
+const patchMock = $apiPrivate.patch as jest.Mock;
+const deleteMock = $apiPrivate.delete as jest.Mock;
 
 const venue: Venue = {
     id: 5,
@@ -61,7 +63,16 @@ beforeEach(() => {
         data: url.endsWith('/venues') ? { items: [venue] } : seatMap,
     }));
     postMock.mockResolvedValue({ data: { ...seatMap, status: 'PUBLISHED' } });
+    patchMock.mockResolvedValue({ data: { ...seatMap, name: 'Малый зал' } });
+    deleteMock.mockResolvedValue({ data: null });
 });
+
+const openSeatMapPreview = async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Театр' });
+    fireEvent.click(screen.getByRole('button', { name: 'Большой зал' }));
+    await screen.findByRole('img', { name: 'Схема зала' });
+};
 
 test('lists venues with their seat maps', async () => {
     renderPage();
@@ -155,4 +166,60 @@ test('shows an error state when venues cannot be loaded', async () => {
     renderPage();
 
     expect(await screen.findByText('Не удалось загрузить площадки')).toBeInTheDocument();
+});
+
+test('a venue is edited with its current values prefilled', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Театр' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить площадку' }));
+    expect(screen.getByLabelText('Город площадки')).toHaveValue('Amsterdam');
+    fireEvent.change(screen.getByLabelText('Название площадки'), { target: { value: ' Новый театр ' } });
+    fireEvent.change(screen.getByLabelText('Адрес площадки'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/ticketing/admin/venues/5', { name: 'Новый театр', city: 'Amsterdam', address: '' }));
+});
+
+test('deleting a venue needs a second, explicit click', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Театр' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить площадку' }));
+    expect(deleteMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Да, удалить' }));
+
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('/ticketing/admin/venues/5'));
+});
+
+test('a seat map is renamed from its preview', async () => {
+    await openSeatMapPreview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Переименовать схему' }));
+    fireEvent.change(screen.getByLabelText('Название схемы'), { target: { value: ' Малый зал ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить название' }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/ticketing/admin/seat-maps/9', { name: 'Малый зал' }));
+    expect(await screen.findByRole('heading', { name: 'Малый зал' })).toBeInTheDocument();
+});
+
+test('deleting a seat map closes its preview', async () => {
+    await openSeatMapPreview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить схему' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Да, удалить' }));
+
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('/ticketing/admin/seat-maps/9'));
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Схема зала' })).not.toBeInTheDocument());
+});
+
+test('a seat map that sessions use cannot be deleted and the reason is shown', async () => {
+    deleteMock.mockImplementation(() => Promise.reject(Object.assign(new Error('rejected'), { response: { data: { reason: 'IN_USE' } } })));
+    await openSeatMapPreview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить схему' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Да, удалить' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('По этой схеме уже созданы сеансы');
+    expect(screen.getByRole('img', { name: 'Схема зала' })).toBeInTheDocument();
 });

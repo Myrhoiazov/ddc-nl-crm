@@ -165,6 +165,19 @@ publish a draft, change seats of a draft (`POST /seat-maps/:id/seats`), clone a 
 (`POST /seat-maps/:id/clone`). Publishing is a conditional `DRAFT → PUBLISHED` transition, so a repeated call
 changes nothing. CRM pages: `client/src/pages/TicketingVenuesPage/`, `TicketingEventsPage/`.
 
+Managing what already exists (`manage.controller.ts`, `event-manage.service.ts`, `venue-manage.service.ts`):
+
+- Events: `PATCH /events/:id` (title, description; the slug never changes — site pages link to it),
+  `POST /events/:id/visibility {hidden}`, `DELETE /events/:id`. A hidden event is `ARCHIVED`: the
+  public event, its sessions and holds answer as missing, orders and tickets stay. Showing it
+  returns it to `PUBLISHED`, or to `DRAFT` when it has no published session.
+- Sessions: `PATCH /sessions/:id` (start, doors, sales window, seat limit, hold time; prices only
+  while `DRAFT`), `DELETE /sessions/:id`.
+- Venues and seat maps: `PATCH` / `DELETE /venues/:id`, `PATCH` (name) / `DELETE /seat-maps/:id`.
+- Invariants: nothing with orders is deleted (`HAS_ORDERS`); a session with orders keeps its start
+  time, because tickets already carry it; a seat map or venue used by any session is not deleted
+  (`IN_USE`). Refusals answer `409` with a `reason` code the CRM page turns into text.
+
 Public (buyer), under `/api/v1/ticketing/public` (`public.routes.ts`): storefront settings
 (`GET /config` — Turnstile site key or `null`, terms version and page, order fee, embed origins, languages), an event by slug with
 its public sessions (`GET /events/:slug`), seat map of a session

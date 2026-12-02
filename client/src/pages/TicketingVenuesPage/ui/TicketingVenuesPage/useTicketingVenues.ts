@@ -1,20 +1,46 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+    deleteSeatMap,
+    deleteVenue,
     fetchSeatMap,
     fetchVenues,
+    patchSeatMapName,
+    patchVenue,
     postCloneSeatMap,
     postPublishSeatMap,
     postSeatChange,
     postSeatMap,
     postVenue,
+    readRejectionReason,
     type NewSeatMap,
     type NewVenue,
     type SeatChange,
     type SeatMapDetail,
     type Venue,
+    type VenueChanges,
 } from './ticketingVenuesApi';
 
-type RunAction = (action: () => Promise<SeatMapDetail | void>) => Promise<boolean>;
+// Результат действия: открытая схема, null — закрыть панель схемы, ничего — оставить как есть.
+type ActionResult = SeatMapDetail | null | void;
+type RunAction = (action: () => Promise<ActionResult>) => Promise<boolean>;
+
+const GENERIC_ERROR = 'GENERIC';
+
+// Правка и удаление. Удаление закрывает панель схемы: открытой схемы может уже не быть.
+const useManageActions = (runAction: RunAction) => {
+    const editVenue = useCallback((venueId: number, changes: VenueChanges) => runAction(() => patchVenue(venueId, changes)), [runAction]);
+    const removeVenue = useCallback((venueId: number) => runAction(async () => {
+        await deleteVenue(venueId);
+        return null;
+    }), [runAction]);
+    const renameSeatMap = useCallback((seatMapId: number, name: string) => runAction(() => patchSeatMapName(seatMapId, name)), [runAction]);
+    const removeSeatMap = useCallback((seatMapId: number) => runAction(async () => {
+        await deleteSeatMap(seatMapId);
+        return null;
+    }), [runAction]);
+
+    return { editVenue, removeVenue, renameSeatMap, removeSeatMap };
+};
 
 const useVenueActions = (runAction: RunAction) => {
     const addVenue = useCallback((venue: NewVenue) => runAction(() => postVenue(venue)), [runAction]);
@@ -38,7 +64,8 @@ export const useTicketingVenues = () => {
     const [seatMap, setSeatMap] = useState<SeatMapDetail | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
-    const [actionError, setActionError] = useState(false);
+    // Причина отказа последнего действия: код сервера или GENERIC для сбоя без причины.
+    const [actionError, setActionError] = useState<string | null>(null);
 
     const reload = useCallback(async () => {
         setVenues(await fetchVenues());
@@ -51,20 +78,21 @@ export const useTicketingVenues = () => {
     }, [reload]);
 
     // Любое действие: сбросить прошлую ошибку, выполнить, обновить список; сбой — один флаг.
-    const runAction = useCallback(async (action: () => Promise<SeatMapDetail | void>) => {
-        setActionError(false);
+    const runAction = useCallback(async (action: () => Promise<ActionResult>) => {
+        setActionError(null);
         try {
             const result = await action();
-            if (result) setSeatMap(result);
+            if (result !== undefined) setSeatMap(result);
             await reload();
             return true;
-        } catch {
-            setActionError(true);
+        } catch (error) {
+            setActionError(readRejectionReason(error) ?? GENERIC_ERROR);
             return false;
         }
     }, [reload]);
 
     const actions = useVenueActions(runAction);
+    const manage = useManageActions(runAction);
 
-    return { venues, seatMap, isLoading, loadError, actionError, ...actions };
+    return { venues, seatMap, isLoading, loadError, actionError, ...actions, ...manage };
 };
