@@ -53,7 +53,7 @@ const createOnSaleSession = async () => {
     });
     const sessionId = session.kind === 'created' ? session.sessionId : 0;
     await publishSession(prisma, sessionId);
-    return { sessionId, seatIds: seatMap?.seats.map((seat) => seat.id) ?? [] };
+    return { sessionId, slug: event.slug, eventId: event.id, seatIds: seatMap?.seats.map((seat) => seat.id) ?? [] };
 };
 
 const paidOrder = async () => {
@@ -342,4 +342,52 @@ test('ticket resend is a staff-only route', { skip }, async () => {
     });
     assert.deepEqual([anonymous.status, unsigned.status], [403, 401]);
     assert.equal(await prisma.ticketDelivery.count({ where: { orderId: order.id, type: 'RESEND' } }), 0);
+});
+
+test('the storefront reads a published event by slug and hides drafts', { skip }, async () => {
+    const { sessionId, slug, seatIds } = await createOnSaleSession();
+    await post(`/sessions/${sessionId}/holds`, { seatIds: [seatIds[0]] });
+    const draft = await createEvent(prisma, { title: 'Hidden Draft' });
+
+    const response = await fetch(`${base}/events/${slug}`);
+    const text = await response.text();
+    const body = JSON.parse(text);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual([body.slug, body.title, body.sessions.length], [slug, 'HTTP Gala', 1]);
+    assert.deepEqual(
+        [body.sessions[0].id, body.sessions[0].salesOpen, body.sessions[0].minPriceCents, body.sessions[0].availableSeats],
+        [sessionId, true, 2500, 3],
+    );
+    assert.equal(/status|createdBy|HELD/.test(text), false);
+    assert.equal((await fetch(`${base}/events/${draft.slug}`)).status, 404);
+    assert.equal((await fetch(`${base}/events/no-such-event`)).status, 404);
+    assert.equal((await fetch(`${base}/events/Bad%20Slug`)).status, 404);
+});
+
+test('the storefront config exposes languages and terms but no secrets', { skip }, async () => {
+    const open = await (await fetch(`${base}/config`)).json();
+    assert.deepEqual(open, { captchaSiteKey: null, termsVersion: '1', locales: ['nl', 'en', 'ru', 'uk'] });
+
+    Object.assign(process.env, { TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'turnstile-secret', TICKETING_TERMS_VERSION: '2027-01' });
+    try {
+        const text = await (await fetch(`${base}/config`)).text();
+        assert.deepEqual(JSON.parse(text), { captchaSiteKey: 'site-key', termsVersion: '2027-01', locales: ['nl', 'en', 'ru', 'uk'] });
+        assert.equal(text.includes('turnstile-secret'), false);
+    } finally {
+        Object.assign(process.env, { TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' });
+        delete process.env.TICKETING_TERMS_VERSION;
+    }
+});
+
+test('a Ukrainian-language checkout stores the locale on the order', { skip }, async () => {
+    const { sessionId, seatIds } = await createOnSaleSession();
+    const { holdToken } = await (await post(`/sessions/${sessionId}/holds`, { seatIds: [seatIds[0]] })).json();
+
+    const checkout = await postTickets('/orders', { holdToken, buyer: { ...BUYER, locale: 'uk' }, acceptTerms: true });
+    const created = await checkout.json();
+
+    assert.equal(checkout.status, 201);
+    const order = await prisma.ticketOrder.findUniqueOrThrow({ where: { number: created.order.number } });
+    assert.equal(order.locale, 'uk');
 });

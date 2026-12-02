@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import type { OrderBuyer } from './order.types';
+import { ORDER_LOCALES, type OrderBuyer } from './order.types';
 
 const buyerSchema = z.object({
     name: z.string().trim().min(2).max(120),
     email: z.string().trim().toLowerCase().email().max(190),
     phone: z.string().trim().min(5).max(32).optional(),
-    locale: z.enum(['nl', 'en', 'ru']).default('nl'),
+    locale: z.enum(ORDER_LOCALES).default('nl'),
 }).strict();
 
 // Суммы, цены и места в запросе не принимаются: заказ собирается из hold на сервере.

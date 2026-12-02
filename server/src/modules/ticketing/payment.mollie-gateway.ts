@@ -1,12 +1,12 @@
-import { Locale, type Payment } from '@mollie/api-client';
+import type { Locale, Payment } from '@mollie/api-client';
 import { getMollieClientContext } from '../payments/payments.auth.service';
 import { normalizePaymentStatus } from '../payments/payments.utils.service';
-import { fromMollieAmount, readPaymentMetadata, TICKETING_PAYMENT_SOURCE, toMollieAmount } from './payment.policy';
+import {
+    fromMollieAmount, readPaymentMetadata, TICKETING_PAYMENT_SOURCE, toMollieAmount, toMollieLocale,
+} from './payment.policy';
 import type { CreateRemotePaymentParams, PaymentMode, RemotePayment, TicketPaymentGateway } from './payment.types';
 
 // Адаптер Mollie: общий клиент CRM, но собственные webhook и metadata.source='ticketing'.
-
-const MOLLIE_LOCALES: Record<string, Locale | undefined> = { nl: Locale.nl_NL, en: Locale.en_US };
 
 const toDate = (value?: string | null): Date | null => (value ? new Date(value) : null);
 
@@ -37,7 +37,7 @@ const createPayment = async (params: CreateRemotePaymentParams): Promise<RemoteP
         description: params.description,
         redirectUrl: params.redirectUrl,
         webhookUrl: params.webhookUrl,
-        locale: MOLLIE_LOCALES[params.locale],
+        locale: toMollieLocale(params.locale) as Locale | undefined,
         metadata: { source: TICKETING_PAYMENT_SOURCE, orderId: params.orderId, orderNumber: params.orderNumber },
         idempotencyKey: params.idempotencyKey,
     });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decideOrderAction, findPaymentMismatch, fromMollieAmount, toMollieAmount } from './payment.policy';
+import {
+    decideOrderAction, findPaymentMismatch, fromMollieAmount, toMollieAmount, toMollieLocale,
+} from './payment.policy';
 import type { RemotePayment } from './payment.types';
 
 const expected = { orderId: 42, mode: 'TEST', amountCents: 1250, currency: 'EUR' } as const;
@@ -40,4 +42,10 @@ test('a chargeback sends a paid order for review', () => {
 test('late valid payment can reclaim only expired orders', () => {
     assert.deepEqual(decideOrderAction('EXPIRED', paid, null), { kind: 'RECLAIM' });
     assert.deepEqual(decideOrderAction('CANCELLED', paid, null), { kind: 'REVIEW', reason: 'LATE_PAYMENT' });
+});
+
+test('Mollie gets a supported checkout language, English for Ukrainian buyers', () => {
+    assert.deepEqual(['nl', 'en', 'uk'].map(toMollieLocale), ['nl_NL', 'en_US', 'en_US']);
+    assert.equal(toMollieLocale('ru'), undefined);
+    assert.equal(toMollieLocale('constructor'), undefined);
 });

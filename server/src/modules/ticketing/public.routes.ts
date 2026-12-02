@@ -6,6 +6,8 @@ import {
     getOrderController,
     getOrderTicketsController,
     getOrderTicketsPdfController,
+    getPublicConfigController,
+    getPublicEventController,
     getPublicSessionController,
     recoverOrderController,
     releaseHoldController,
@@ -18,6 +20,8 @@ const router = express.Router();
 
 router.use(requirePublicSales);
 
+router.get('/config', asyncHandler(ticketingRateLimit('config', 60)), asyncHandler(getPublicConfigController));
+router.get('/events/:slug', asyncHandler(ticketingRateLimit('event', 60)), asyncHandler(getPublicEventController));
 router.get('/sessions/:sessionId', asyncHandler(ticketingRateLimit('map', 120)), asyncHandler(getPublicSessionController));
 router.post('/sessions/:sessionId/holds', asyncHandler(ticketingRateLimit('hold', 20)), asyncHandler(createHoldController));
 router.post('/holds/release', asyncHandler(ticketingRateLimit('release', 30)), asyncHandler(releaseHoldController));

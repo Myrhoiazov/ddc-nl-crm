@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    buildPublicEvent,
     buildPublicSession,
     HOLD_REJECTION_STATUS,
     isSessionPublic,
     ORDER_REJECTION_STATUS,
     toPublicOrder,
+    type PublicEventSource,
     type PublicSessionSource,
 } from './public.policy';
 import type { OrderSummary } from './order.types';
-import { createHoldSchema } from './public.schema';
+import { checkoutSchema } from './order.schema';
+import { createHoldSchema, eventSlugSchema } from './public.schema';
 import { isPublicSalesReady, readTicketTokenConfig, readTicketingConfig } from './ticketing.config';
 
 const NOW = new Date('2027-03-01T10:00:00.000Z');
@@ -125,4 +128,64 @@ test('ticket tokens use a dedicated secret, fall back to the order secret and ca
     });
     assert.equal(readTicketTokenConfig({ TICKETING_TOKEN_SECRET: SECRET, TICKETING_TICKET_TOKEN_VERSION: '0' }), null);
     assert.equal(readTicketTokenConfig({ TICKETING_TOKEN_SECRET: SECRET, TICKETING_TICKET_TOKEN_VERSION: 'two' }), null);
+});
+
+const eventSession = (overrides: Partial<PublicEventSource['sessions'][number]> = {}): PublicEventSource['sessions'][number] => ({
+    id: 7,
+    status: 'ON_SALE',
+    startsAt: new Date('2027-03-20T18:00:00.000Z'),
+    doorsAt: null,
+    salesStartAt: null,
+    salesEndAt: null,
+    currency: 'EUR',
+    prices: [{ priceCents: 4500 }, { priceCents: 2500 }],
+    seatMap: { venue: { name: 'Theater', address: null, city: 'Amsterdam' } },
+    ...overrides,
+});
+
+const event = (overrides: Partial<PublicEventSource> = {}): PublicEventSource => ({
+    slug: 'spring-gala-1a2b3c4d',
+    title: 'Spring Gala',
+    description: null,
+    posterUrl: null,
+    status: 'PUBLISHED',
+    sessions: [eventSession()],
+    ...overrides,
+});
+
+test('a public event lists only public sessions with the lowest price and free seats', () => {
+    const source = event({
+        sessions: [eventSession(), eventSession({ id: 8, status: 'DRAFT' }), eventSession({ id: 9, status: 'PAUSED' })],
+    });
+    const result = buildPublicEvent(source, new Map([[7, 12]]), NOW);
+
+    assert.deepEqual(result?.sessions.map((item) => item.id), [7, 9]);
+    assert.deepEqual(
+        [result?.sessions[0].minPriceCents, result?.sessions[0].availableSeats, result?.sessions[0].salesOpen],
+        [2500, 12, true],
+    );
+    assert.deepEqual([result?.sessions[1].availableSeats, result?.sessions[1].salesOpen], [0, false]);
+    assert.equal(JSON.stringify(result).includes('status'), false);
+});
+
+test('a draft, archived or session-less event is indistinguishable from a missing one', () => {
+    assert.equal(buildPublicEvent(event({ status: 'DRAFT' }), new Map(), NOW), null);
+    assert.equal(buildPublicEvent(event({ status: 'ARCHIVED' }), new Map(), NOW), null);
+    assert.equal(buildPublicEvent(event({ sessions: [eventSession({ status: 'CANCELLED' })] }), new Map(), NOW), null);
+    assert.equal(buildPublicEvent(event({ sessions: [] }), new Map(), NOW), null);
+});
+
+test('event slugs accept only the generated format', () => {
+    assert.equal(eventSlugSchema.safeParse('spring-gala-1a2b3c4d').success, true);
+    assert.equal(eventSlugSchema.safeParse('Spring Gala').success, false);
+    assert.equal(eventSlugSchema.safeParse('../admin').success, false);
+    assert.equal(eventSlugSchema.safeParse('a'.repeat(121)).success, false);
+});
+
+test('checkout accepts the four storefront languages and rejects others', () => {
+    const body = (locale: string) => ({
+        holdToken: 'h'.repeat(32), buyer: { name: 'Anna de Vries', email: 'anna@example.com', locale }, acceptTerms: true,
+    });
+    assert.deepEqual(['nl', 'en', 'ru', 'uk'].map((locale) => checkoutSchema.safeParse(body(locale)).success), [true, true, true, true]);
+    assert.equal(checkoutSchema.safeParse(body('de')).success, false);
 });

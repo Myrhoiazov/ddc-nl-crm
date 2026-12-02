@@ -161,8 +161,29 @@ Students/Verification sections ticked; Mollie sections deliberately left for Pha
 - [x] E1 — схема `Ticket`/`TicketDelivery`/`TicketAuditLog`, миграция, выпуск билета в транзакции оплаты.
 - [x] E2 — публичные статус билетов и PDF с QR по токену заказа.
 - [x] E3 — email-outbox, SMTP-отправка с повторами под `TICKETING_EMAIL_ENABLED`.
-- [ ] E4 — восстановление заказа и повторная отправка персоналом.
-- [ ] Checks passed (server build, `test:ticketing`, `test:ticketing:db`, `test:mollie`, root `npm run ci`, Compose, Skylos).
-- [ ] Code review passed.
+- [x] E4 — восстановление заказа и повторная отправка персоналом (`a38f1e3`).
+- [x] Checks passed (server build, `test:ticketing` 70/70, `test:ticketing:db` 52/52, root `npm run ci`).
+  Skylos красный только из-за advisory I/A/D; `test:mollie` отдельно и проверка Compose вместе с
+  базовым файлом для E4 не запускались.
+- [ ] Code review для E4 не запускался.
 - [ ] Browser QA не требуется — изменений клиента в фазе 4 нет.
+- [ ] PR в `develop` — только после полной готовности всего модуля Ticketing.
+
+## Ticketing — фаза 5: витрина и WordPress
+
+План в `tasks/plan.md`. F1 сделан; F2+ ждут решения владельца по стеку бандла и домену витрины.
+
+- [x] F1 — публичные чтения: событие по slug, конфигурация, локаль `uk` (server build, `test:ticketing` 75/75,
+  `test:ticketing:db` 55/55 на временной MySQL; Skylos — только advisory I/A/D).
+- [ ] F2 — каркас бандла, раздача, `frame-ancestors`, страница события.
+- [ ] F3 — карта зала и выбор мест.
+- [ ] F4 — списочный режим и доступность.
+- [ ] F5 — удержание, корзина, таймер, отказ.
+- [ ] F6 — оформление заказа.
+- [ ] F7 — оплата, страница результата и заказа, восстановление.
+- [ ] F8 — встраивание в WordPress.
+- [ ] F9 — приёмка фазы.
+- [ ] Checks passed (`npm run ci` from the root)
+- [ ] Code review passed
+- [ ] Browser QA completed
 - [ ] PR в `develop` — только после полной готовности всего модуля Ticketing.

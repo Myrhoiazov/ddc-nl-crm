@@ -21,10 +21,13 @@ test('the public ticketing API answers 503 while sales are disabled', async () =
 
     try {
         const map = await fetch(`${base}/sessions/1`);
+        const config = await fetch(`${base}/config`);
+        const event = await fetch(`${base}/events/spring-gala`);
         const checkout = await fetch(`${base}/orders`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
 
         assert.equal(map.status, 503);
         assert.equal(checkout.status, 503);
+        assert.deepEqual([config.status, event.status], [503, 503]);
     } finally {
         await close();
     }

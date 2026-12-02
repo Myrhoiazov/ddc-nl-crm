@@ -9,7 +9,9 @@ export const normalizeSeatIds = (seatIds: number[]): number[] | null => {
     return Array.from(new Set(seatIds)).sort((a, b) => a - b);
 };
 
-export const isSalesOpen = (session: HoldSessionSnapshot, now: Date): boolean => {
+type SalesWindow = Pick<HoldSessionSnapshot, 'status' | 'salesStartAt' | 'salesEndAt'>;
+
+export const isSalesOpen = (session: SalesWindow, now: Date): boolean => {
     if (session.status !== 'ON_SALE') return false;
     if (session.salesStartAt && session.salesStartAt.getTime() > now.getTime()) return false;
     if (session.salesEndAt && session.salesEndAt.getTime() <= now.getTime()) return false;

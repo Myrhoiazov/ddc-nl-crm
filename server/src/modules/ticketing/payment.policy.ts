@@ -17,6 +17,14 @@ export const fromMollieAmount = (value?: string | null): number => {
     return match ? Number(match[1]) * 100 + Number(match[2]) : Number.NaN;
 };
 
+// У Mollie нет украинской страницы оплаты: покупатель с uk видит английскую.
+type MollieLocale = 'nl_NL' | 'en_US';
+
+const MOLLIE_LOCALES = new Map<string, MollieLocale>([['nl', 'nl_NL'], ['en', 'en_US'], ['uk', 'en_US']]);
+
+// Язык без соответствия (ru) не передаётся — Mollie выбирает язык по браузеру покупателя.
+export const toMollieLocale = (locale: string): MollieLocale | undefined => MOLLIE_LOCALES.get(locale);
+
 // Платёж билетов помечен в metadata — по этой метке его пропускает общая синхронизация Mollie.
 const parseMetadata = (metadata: unknown): unknown => {
     if (typeof metadata !== 'string') return metadata;

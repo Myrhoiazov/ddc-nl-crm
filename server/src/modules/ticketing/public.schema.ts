@@ -9,6 +9,9 @@ export const createHoldSchema = z.object({
 
 export const releaseHoldSchema = z.object({ holdToken }).strict();
 
+// Slug события приходит из шорткода сайта; формат совпадает с buildEventSlug.
+export const eventSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(120);
+
 // Тело checkout проверяется checkoutSchema; captchaToken снимается до неё.
 export const captchaTokenSchema = z.string().min(1).max(4096);
 

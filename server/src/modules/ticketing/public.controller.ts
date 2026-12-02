@@ -1,24 +1,26 @@
 import type { Request, Response } from 'express';
 import prisma from '../../../prisma/prisma-client';
-import { isCaptchaConfigured, verifyCaptchaToken } from '../auth/auth.captcha.service';
+import { captchaSiteKey, isCaptchaConfigured, verifyCaptchaToken } from '../auth/auth.captcha.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { createHold, releaseHold } from './hold.service';
 import { checkoutSchema, type CheckoutInput } from './order.schema';
 import { createOrder, getOrderByAccessToken } from './order.service';
-import type { OrderServiceDeps } from './order.types';
+import { resolveOrderSettings } from './order.policy';
+import { ORDER_LOCALES, type OrderServiceDeps } from './order.types';
 import { getTicketPaymentGateway } from './payment.mollie-gateway';
 import { startPayment } from './payment.service';
 import { HOLD_REJECTION_STATUS, ORDER_REJECTION_STATUS, toPublicOrder } from './public.policy';
 import {
     captchaTokenSchema,
     createHoldSchema,
+    eventSlugSchema,
     recoverOrderSchema,
     releaseHoldSchema,
     type CreateHoldBody,
     type RecoverOrderBody,
     type ReleaseHoldBody,
 } from './public.schema';
-import { getPublicSession } from './public.service';
+import { getPublicEvent, getPublicSession } from './public.service';
 import { requestRecoveryDelivery } from './ticket-delivery.commands';
 import { createTicketPdf } from './ticket.pdf.service';
 import { getPaidTicketBundle } from './ticket.service';
@@ -49,6 +51,20 @@ export const getPublicSessionController = async (req: Request, res: Response) =>
     const session = sessionId ? await getPublicSession(prisma, sessionId, new Date()) : null;
     return session ? res.json(session) : res.status(404).json({ message: 'Session not found' });
 };
+
+export const getPublicEventController = async (req: Request, res: Response) => {
+    const slug = eventSlugSchema.safeParse(req.params.slug);
+    const event = slug.success ? await getPublicEvent(prisma, slug.data, new Date()) : null;
+    return event ? res.json(event) : res.status(404).json({ message: 'Event not found' });
+};
+
+// Настройки, которые один собранный бандл витрины получает от окружения. Site key Turnstile
+// публичен по своей природе; null означает, что captcha на checkout не требуется.
+export const getPublicConfigController = async (_req: Request, res: Response) => res.json({
+    captchaSiteKey: isCaptchaConfigured() ? captchaSiteKey() : null,
+    termsVersion: resolveOrderSettings(readTicketingConfig().orderSettings).termsVersion,
+    locales: ORDER_LOCALES,
+});
 
 export const createHoldController = async (req: Request, res: Response) => {
     const sessionId = parsePositiveId(req.params.sessionId);

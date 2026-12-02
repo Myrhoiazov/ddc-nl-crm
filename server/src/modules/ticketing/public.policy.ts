@@ -65,6 +65,56 @@ export const buildPublicSession = (source: PublicSessionSource, now: Date) => ({
     seats: buildSeats(source),
 });
 
+export interface PublicEventSource {
+    slug: string;
+    title: string;
+    description: string | null;
+    posterUrl: string | null;
+    status: string;
+    sessions: {
+        id: number;
+        status: TicketingSessionStatus;
+        startsAt: Date;
+        doorsAt: Date | null;
+        salesStartAt: Date | null;
+        salesEndAt: Date | null;
+        currency: string;
+        prices: { priceCents: number }[];
+        seatMap: { venue: { name: string; address: string | null; city: string | null } };
+    }[];
+}
+
+type PublicEventSessionSource = PublicEventSource['sessions'][number];
+
+const minPriceCents = (prices: { priceCents: number }[]): number | null => (
+    prices.length > 0 ? Math.min(...prices.map((price) => price.priceCents)) : null
+);
+
+const buildEventSession = (session: PublicEventSessionSource, availableSeats: number, now: Date) => ({
+    id: session.id,
+    startsAt: session.startsAt,
+    doorsAt: session.doorsAt,
+    venue: session.seatMap.venue,
+    salesOpen: isSalesOpen(session, now),
+    currency: session.currency,
+    minPriceCents: minPriceCents(session.prices),
+    availableSeats,
+});
+
+// Событие для страницы витрины. Черновик, архив и событие без публичных сеансов наружу не
+// отдаются: для покупателя они неотличимы от несуществующего.
+export const buildPublicEvent = (source: PublicEventSource, availableBySession: Map<number, number>, now: Date) => {
+    const sessions = source.sessions.filter((session) => isSessionPublic(session.status));
+    if (source.status !== 'PUBLISHED' || sessions.length === 0) return null;
+    return {
+        slug: source.slug,
+        title: source.title,
+        description: source.description,
+        posterUrl: source.posterUrl,
+        sessions: sessions.map((session) => buildEventSession(session, availableBySession.get(session.id) ?? 0, now)),
+    };
+};
+
 // Ссылку на оплату нельзя показывать после окна оплаты: Mollie не пустит
 // покупателя по просроченной ссылке.
 const visibleCheckoutUrl = (order: OrderSummary, now: Date): string | null => (

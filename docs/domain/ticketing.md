@@ -165,7 +165,9 @@ publish a draft, change seats of a draft (`POST /seat-maps/:id/seats`), clone a 
 (`POST /seat-maps/:id/clone`). Publishing is a conditional `DRAFT → PUBLISHED` transition, so a repeated call
 changes nothing. CRM pages: `client/src/pages/TicketingVenuesPage/`, `TicketingEventsPage/`.
 
-Public (buyer), under `/api/v1/ticketing/public` (`public.routes.ts`): seat map of a session
+Public (buyer), under `/api/v1/ticketing/public` (`public.routes.ts`): storefront settings
+(`GET /config` — Turnstile site key or `null`, terms version, languages), an event by slug with
+its public sessions (`GET /events/:slug`), seat map of a session
 (`GET /sessions/:id` — a seat is only `AVAILABLE` or `TAKEN`), hold seats
 (`POST /sessions/:id/holds`), give a hold up (`POST /holds/release`), checkout (`POST /orders`),
 order status (`GET /orders/current` with the `X-Ticketing-Order-Token` header).
@@ -174,6 +176,12 @@ order status (`GET /orders/current` with the `X-Ticketing-Order-Token` header).
   protected by opaque hold / order tokens, per-IP rate limits and Turnstile on checkout (required
   whenever Turnstile is configured).
 - Tokens travel in the body or a header, never in the URL, because URLs end up in access logs.
+- `GET /events/:slug` answers `404` for a draft or archived event and for an event without a
+  public session, exactly as for a missing one. Each session carries the lowest price and the
+  number of free seats, never internal seat statuses (`public.policy.ts` → `buildPublicEvent`).
+- Buyer languages are `nl`, `en`, `ru`, `uk` (`ORDER_LOCALES`). Mollie has no Ukrainian checkout,
+  so `uk` is sent as `en_US`; `ru` is not sent and Mollie follows the browser
+  (`payment.policy.ts` → `toMollieLocale`).
 - The whole public API answers `503` until `TICKETING_SALES_ENABLED=true` and a
   `TICKETING_TOKEN_SECRET` of at least 32 characters are set. Tickets are signed with
   `TICKETING_TICKET_TOKEN_SECRET` when present, otherwise with the order secret

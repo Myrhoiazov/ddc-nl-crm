@@ -2,7 +2,10 @@ import type { PrismaClient } from '@prisma/client';
 
 // Публичный контракт заказов Ticketing: от удержанных мест до заказа, ожидающего оплаты.
 
-export type OrderLocale = 'nl' | 'en' | 'ru';
+// Языки витрины совпадают с языками сайта (Polylang): nl, en, ru, uk.
+export const ORDER_LOCALES = ['nl', 'en', 'ru', 'uk'] as const;
+
+export type OrderLocale = typeof ORDER_LOCALES[number];
 
 export interface OrderBuyer {
     name: string;

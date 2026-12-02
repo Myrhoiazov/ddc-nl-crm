@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
-import { buildPublicSession, isSessionPublic, type PublicSessionSource } from './public.policy';
+import {
+    buildPublicEvent, buildPublicSession, isSessionPublic, type PublicEventSource, type PublicSessionSource,
+} from './public.policy';
 
 const publicSessionSelect = {
     id: true,
@@ -33,4 +35,43 @@ export const getPublicSession = async (prisma: PrismaClient, sessionId: number, 
     const session = await prisma.ticketSession.findUnique({ where: { id: sessionId }, select: publicSessionSelect });
     if (!session || !isSessionPublic(session.status)) return null;
     return buildPublicSession(session as PublicSessionSource, now);
+};
+
+const publicEventSelect = {
+    slug: true,
+    title: true,
+    description: true,
+    posterUrl: true,
+    status: true,
+    sessions: {
+        select: {
+            id: true,
+            status: true,
+            startsAt: true,
+            doorsAt: true,
+            salesStartAt: true,
+            salesEndAt: true,
+            currency: true,
+            prices: { select: { priceCents: true } },
+            seatMap: { select: { venue: { select: { name: true, address: true, city: true } } } },
+        },
+        orderBy: { startsAt: 'asc' },
+    },
+} as const;
+
+const countAvailableSeats = async (prisma: PrismaClient, sessionIds: number[]) => {
+    const groups = await prisma.ticketSessionSeat.groupBy({
+        by: ['sessionId'],
+        where: { sessionId: { in: sessionIds }, status: 'AVAILABLE' },
+        _count: true,
+    });
+    return new Map(groups.map((group) => [group.sessionId, group._count]));
+};
+
+// Страница события: по slug из шорткода сайта витрина узнаёт сеансы, цены «от» и остаток мест.
+export const getPublicEvent = async (prisma: PrismaClient, slug: string, now: Date) => {
+    const event = await prisma.ticketEvent.findUnique({ where: { slug }, select: publicEventSelect });
+    if (!event) return null;
+    const available = await countAvailableSeats(prisma, event.sessions.map((session) => session.id));
+    return buildPublicEvent(event as PublicEventSource, available, now);
 };
