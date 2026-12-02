@@ -18,6 +18,17 @@ import {
     listEventsController,
     publishSessionController,
 } from './event.controller';
+import {
+    deleteEventController,
+    deleteSeatMapController,
+    deleteSessionController,
+    deleteVenueController,
+    renameSeatMapController,
+    setEventVisibilityController,
+    updateEventController,
+    updateSessionController,
+    updateVenueController,
+} from './manage.controller';
 import { mollieWebhookController } from './payment.controller';
 import { fakeCheckoutPageController, fakeCheckoutSettleController } from './payment.fake-checkout';
 import { resendTicketsController } from './ticket-delivery.controller';
@@ -35,7 +46,17 @@ router.post('/admin/seat-maps/:seatMapId/publish', ...staff, asyncHandler(publis
 router.post('/admin/seat-maps/:seatMapId/seats', ...staff, asyncHandler(updateSeatsController));
 router.post('/admin/seat-maps/:seatMapId/clone', ...staff, asyncHandler(cloneSeatMapController));
 
+router.patch('/admin/venues/:venueId', ...staff, asyncHandler(updateVenueController));
+router.delete('/admin/venues/:venueId', ...staff, asyncHandler(deleteVenueController));
+router.patch('/admin/seat-maps/:seatMapId', ...staff, asyncHandler(renameSeatMapController));
+router.delete('/admin/seat-maps/:seatMapId', ...staff, asyncHandler(deleteSeatMapController));
+
 router.get('/admin/events', ...staff, asyncHandler(listEventsController));
+router.patch('/admin/events/:eventId', ...staff, asyncHandler(updateEventController));
+router.post('/admin/events/:eventId/visibility', ...staff, asyncHandler(setEventVisibilityController));
+router.delete('/admin/events/:eventId', ...staff, asyncHandler(deleteEventController));
+router.patch('/admin/sessions/:sessionId', ...staff, asyncHandler(updateSessionController));
+router.delete('/admin/sessions/:sessionId', ...staff, asyncHandler(deleteSessionController));
 router.post('/admin/events', ...staff, asyncHandler(createEventController));
 router.post('/admin/events/:eventId/sessions', ...staff, asyncHandler(createSessionController));
 router.get('/admin/sessions/:sessionId', ...staff, asyncHandler(getSessionController));

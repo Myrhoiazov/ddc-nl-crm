@@ -35,7 +35,8 @@ const sessionSnapshotSelect = {
 } as const;
 
 const findSession = (prisma: PrismaClient, sessionId: number): Promise<HoldSessionSnapshot | null> => (
-    prisma.ticketSession.findUnique({ where: { id: sessionId }, select: sessionSnapshotSelect })
+    // Места скрытого или неопубликованного события удержать нельзя: для покупателя сеанса нет.
+    prisma.ticketSession.findFirst({ where: { id: sessionId, event: { status: 'PUBLISHED' } }, select: sessionSnapshotSelect })
 );
 
 const findHoldByTokenHash = async (prisma: PrismaClient, tokenHash: string): Promise<HoldRecord | null> => {

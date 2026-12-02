@@ -43,7 +43,8 @@ const createSeatMap = async () => {
 const createOnSaleSession = async (holdTtlSeconds = 600) => {
     const { seatMapId, categoryId } = await createSeatMap();
     const event = await prisma.ticketEvent.create({
-        data: { slug: `test-${randomUUID()}`, title: 'Test concert' },
+        // Как после publishSession: сеанс в продаже бывает только у опубликованного события.
+        data: { slug: `test-${randomUUID()}`, title: 'Test concert', status: 'PUBLISHED' },
     });
     const session = await prisma.ticketSession.create({
         data: {

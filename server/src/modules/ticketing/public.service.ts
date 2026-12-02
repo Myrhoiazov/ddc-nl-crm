@@ -13,7 +13,7 @@ const publicSessionSelect = {
     holdTtlSeconds: true,
     maxSeatsPerOrder: true,
     currency: true,
-    event: { select: { title: true, description: true } },
+    event: { select: { title: true, description: true, status: true } },
     prices: { select: { categoryId: true, priceCents: true } },
     seats: { select: { seatId: true, status: true } },
     seatMap: {
@@ -33,7 +33,8 @@ const publicSessionSelect = {
 // Карта сеанса для витрины: схема, цены и занятость мест. Скрытый сеанс неотличим от несуществующего.
 export const getPublicSession = async (prisma: PrismaClient, sessionId: number, now: Date) => {
     const session = await prisma.ticketSession.findUnique({ where: { id: sessionId }, select: publicSessionSelect });
-    if (!session || !isSessionPublic(session.status)) return null;
+    // Сеанс скрытого события наружу не отдаётся, даже если сам сеанс в продаже.
+    if (!session || !isSessionPublic(session.status) || session.event.status !== 'PUBLISHED') return null;
     return buildPublicSession(session as PublicSessionSource, now);
 };
 
