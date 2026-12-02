@@ -138,7 +138,7 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .slot-7 { --seat-bg: var(--style-7-bg-redesigned); --seat-ink: var(--style-7-text-redesigned); }
 .slot-8 { --seat-bg: var(--style-8-bg-redesigned); --seat-ink: var(--style-8-text-redesigned); }
 
-.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0; margin-bottom: 0.75rem; font-size: 0.9375rem; list-style: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0; margin-bottom: 1rem; font-size: 0.9375rem; list-style: none; }
 .legend__item { display: inline-flex; gap: 0.375rem; align-items: center; }
 
 .legend__swatch {
@@ -157,8 +157,8 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .legend__swatch--selected { border-color: var(--primary-redesigned); background: var(--primary-redesigned); color: var(--primary-contrast-redesigned); }
 .legend__swatch--taken { border-color: var(--sidebar-group-label-redesigned); background: var(--sidebar-hover-bg-redesigned); color: var(--sidebar-group-label-redesigned); }
 
-.map-bar { display: flex; gap: 0.75rem; align-items: flex-end; justify-content: space-between; margin-bottom: 0.5rem; }
-.map-hint { color: var(--sidebar-text-redesigned); font-size: 0.8125rem; }
+.view-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+.map-hint { margin-top: 0.5rem; color: var(--sidebar-text-redesigned); font-size: 0.8125rem; }
 
 .map-frame {
     display: grid;
@@ -242,7 +242,6 @@ h1:focus { outline: none; }
 .view-switch {
     display: inline-flex;
     padding: 0.1875rem;
-    margin-bottom: 0.75rem;
     border: 1px solid var(--card-border-redesigned);
     border-radius: var(--radius-sm-redesigned);
 }
@@ -380,5 +379,5 @@ h1:focus { outline: none; }
 html.embedded, html.embedded body { overflow: hidden; }
 
 /* Во фрейме ширину и поля задаёт страница сайта: витрина занимает её колонку целиком. */
-html.framed body { padding: 0.25rem; }
+html.framed body { padding: 0.75rem; }
 html.framed main { width: 100%; }

@@ -261,17 +261,19 @@ export const showSession = (container: HTMLElement, context: ScreenContext, sess
     const screen = buildScreen(session, context);
     const { messages } = context;
     screen.notice.textContent = session.salesOpen ? context.takeNotice() ?? '' : messages.sessionSalesClosed;
+    const zoomControls = renderZoomControls(screen);
     const mapPanel = h(
         'div',
         { class: 'map-panel' },
-        h('div', { class: 'map-bar' }, h('p', { class: 'map-hint' }, `${messages.mapHint} ${messages.mapKeyboardHint}`), renderZoomControls(screen)),
         h('div', { class: 'map-frame' }, screen.map.element),
+        h('p', { class: 'map-hint' }, `${messages.mapHint} ${messages.mapKeyboardHint}`),
     );
     replaceContent(
         container,
         renderSessionHeader(session, context),
         renderLegend(session, context),
-        createViewSwitch(context, { map: mapPanel, list: screen.list.element }).element,
+        // Переключатель вида и зум — в одной строке над схемой, без пустой полосы между ними.
+        h('div', { class: 'view-bar' }, createViewSwitch(context, { map: mapPanel, list: screen.list.element }, [zoomControls]).element, zoomControls),
         mapPanel,
         screen.list.element,
         screen.notice,

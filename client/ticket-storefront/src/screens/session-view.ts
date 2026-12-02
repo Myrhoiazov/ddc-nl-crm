@@ -53,13 +53,21 @@ export interface ViewSwitch {
 }
 
 // Переключатель «схема / список» прячет одну из панелей; выбор мест живёт отдельно и не теряется.
-export const createViewSwitch = (context: ScreenContext, panels: Record<ViewMode, HTMLElement>): ViewSwitch => {
+// mapOnly — то, что имеет смысл только рядом со схемой (кнопки зума): в режиме списка оно скрыто.
+export const createViewSwitch = (
+    context: ScreenContext,
+    panels: Record<ViewMode, HTMLElement>,
+    mapOnly: HTMLElement[] = [],
+): ViewSwitch => {
     const { messages } = context;
     const buttons = {} as Record<ViewMode, HTMLButtonElement>;
-    const show = (mode: ViewMode) => (Object.keys(panels) as ViewMode[]).forEach((name) => {
-        panels[name].hidden = name !== mode;
-        buttons[name].setAttribute('aria-pressed', String(name === mode));
-    });
+    const show = (mode: ViewMode) => {
+        (Object.keys(panels) as ViewMode[]).forEach((name) => {
+            panels[name].hidden = name !== mode;
+            buttons[name].setAttribute('aria-pressed', String(name === mode));
+        });
+        mapOnly.forEach((element) => { element.hidden = mode !== 'map'; });
+    };
     const button = (mode: ViewMode, label: string) => {
         buttons[mode] = h('button', { class: 'view-switch__button', attrs: { type: 'button' }, onClick: () => show(mode) }, label);
         return buttons[mode];
