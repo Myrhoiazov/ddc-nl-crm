@@ -80,12 +80,15 @@ const claimItemsAndTickets = async (tx: Tx, refundId: number, itemIds: number[],
         data: { status: 'REFUNDED', refundId },
     });
     if (items.count !== itemIds.length) throw refuse('ITEM_NOT_REFUNDABLE');
-    const used = await tx.ticket.count({ where: { orderItemId: { in: itemIds }, status: 'USED' } });
-    if (used > 0) throw refuse('TICKET_USED');
-    await tx.ticket.updateMany({
+    // Аннулируется ровно столько билетов, сколько их у выбранных мест. Если по одному успели
+    // пройти (даже между чтением заказа и этим UPDATE), действующих окажется меньше — и возврат
+    // откатывается целиком: использованный билет не возвращается.
+    const tickets = await tx.ticket.count({ where: { orderItemId: { in: itemIds } } });
+    const voided = await tx.ticket.updateMany({
         where: { orderItemId: { in: itemIds }, status: 'VALID' },
         data: { status: 'VOID', voidedAt: now, voidReason: 'REFUND' },
     });
+    if (voided.count !== tickets) throw refuse('TICKET_USED');
 };
 
 const reserveInTransaction = async (tx: Tx, input: RefundInput, now: Date): Promise<Reservation> => {

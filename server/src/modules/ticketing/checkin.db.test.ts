@@ -4,7 +4,7 @@ import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import { checkInTicket, classifyRefusal, getCheckInStats, toTicketLookup, undoCheckIn } from './checkin.service';
 import { deleteSession } from './event-manage.service';
-import { createEvent, createSession, publishSession } from './event.service';
+import { changeSessionStatus, createEvent, createSession, publishSession } from './event.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { createHold } from './hold.service';
 import { createOrder } from './order.service';
@@ -70,13 +70,15 @@ test('a short code is looked up as typed by hand, anything else as a QR token', 
 });
 
 test('a refusal names its reason', () => {
-    const ticket = (overrides: object) => ({ sessionId: 1, status: 'VALID', orderStatus: 'PAID', ...overrides });
+    const ticket = (overrides: object) => ({ sessionId: 1, status: 'VALID', orderStatus: 'PAID', sessionStatus: 'ON_SALE', ...overrides });
     assert.equal(classifyRefusal(null, 1), 'NOT_FOUND');
     assert.equal(classifyRefusal(ticket({ sessionId: 2 }), 1), 'WRONG_SESSION');
     assert.equal(classifyRefusal(ticket({ status: 'VOID' }), 1), 'VOID');
     assert.equal(classifyRefusal(ticket({ status: 'USED' }), 1), 'ALREADY_USED');
     assert.equal(classifyRefusal(ticket({ orderStatus: 'NEEDS_REVIEW' }), 1), 'VOID');
     assert.equal(classifyRefusal(ticket({ status: 'USED', orderStatus: 'REFUNDED' }), 1), 'VOID');
+    assert.equal(classifyRefusal(ticket({ sessionStatus: 'CANCELLED' }), 1), 'VOID');
+    assert.equal(classifyRefusal(ticket({ orderStatus: 'PARTIALLY_REFUNDED', status: 'USED' }), 1), 'ALREADY_USED');
 });
 
 test('a valid ticket is admitted once and shows the seat and buyer', { skip }, async () => {
@@ -177,4 +179,15 @@ test('a scan for a session that does not exist is an error, not a logged refusal
     const before = await prisma.ticketCheckInAttempt.count();
     assert.deepEqual(await scan(999_999_999, 'v1.anything-at-all'), { result: 'SESSION_NOT_FOUND', ticket: null });
     assert.equal(await prisma.ticketCheckInAttempt.count(), before);
+});
+
+test('nobody is admitted to a cancelled session, even with a valid paid ticket', { skip }, async () => {
+    const { sessionId, seatIds } = await createSessionWithSeats();
+    const { tokens } = await buyTickets(sessionId, [seatIds[0]]);
+    assert.equal(await changeSessionStatus(prisma, sessionId, 'CANCELLED'), true);
+
+    assert.equal((await scan(sessionId, tokens[0])).result, 'VOID');
+
+    assert.equal((await prisma.ticket.findFirstOrThrow({ where: { sessionId } })).status, 'VALID');
+    assert.equal(await changeSessionStatus(prisma, sessionId, 'ON_SALE'), false);
 });

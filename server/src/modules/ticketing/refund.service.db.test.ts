@@ -163,3 +163,19 @@ test('unknown orders and refunds are reported as such', { skip }, async () => {
     assert.deepEqual(await requestRefund(deps, { orderId: 999_999_999, itemIds: [], reason: 'Nothing', actorId: MANAGER }), { kind: 'rejected', reason: 'ORDER_NOT_FOUND' });
     assert.deepEqual(await retryRefund(deps, 999_999_999), { kind: 'rejected', reason: 'REFUND_NOT_FOUND' });
 });
+
+test('a ticket used between the refund request and its write is not refunded', { skip }, async () => {
+    const { orderId, sessionId, items } = await buyThreeSeats();
+    // Проход и возврат одновременно: какой бы запрос ни успел первым, билет не может оказаться
+    // и использованным, и возвращённым.
+    const [admission, refund] = await Promise.all([
+        checkInTicket({ prisma }, { sessionId, code: items[0].ticket?.shortCode ?? '', actorId: 1 }),
+        requestRefund(deps, { orderId, itemIds: [items[0].id], reason: 'Race with the door', actorId: MANAGER }),
+    ]);
+
+    const state = await orderState(orderId);
+    const admitted = admission.result === 'OK';
+    const refunded = refund.kind === 'completed';
+    assert.notEqual(admitted, refunded);
+    assert.deepEqual([state.tickets[0], state.items[0], state.refundedCents], admitted ? ['USED', 'ACTIVE', 0] : ['VOID', 'REFUNDED', 2500]);
+});

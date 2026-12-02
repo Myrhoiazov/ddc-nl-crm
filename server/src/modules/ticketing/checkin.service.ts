@@ -23,6 +23,7 @@ const ticketViewSelect = {
     status: true,
     shortCode: true,
     usedAt: true,
+    session: { select: { status: true } },
     orderItem: {
         select: {
             sectionLabel: true,
@@ -85,6 +86,7 @@ export interface RefusedTicket {
     sessionId: number;
     status: string;
     orderStatus: string;
+    sessionStatus: string;
 }
 
 // Почему проход не отмечен: решается по билету, каким он оказался после неудачного UPDATE.
@@ -93,6 +95,8 @@ export interface RefusedTicket {
 export const classifyRefusal = (ticket: RefusedTicket | null, sessionId: number): TicketCheckInResult => {
     if (!ticket) return 'NOT_FOUND';
     if (ticket.sessionId !== sessionId) return 'WRONG_SESSION';
+    // На отменённый сеанс не пускают, даже если билет ещё не возвращён.
+    if (ticket.sessionStatus === 'CANCELLED') return 'VOID';
     if (ticket.status === 'VOID' || !(ADMITTING_ORDER_STATUSES as string[]).includes(ticket.orderStatus)) return 'VOID';
     return 'ALREADY_USED';
 };
@@ -105,7 +109,9 @@ const findTicket = (tx: Tx, lookup: Prisma.TicketWhereInput) => tx.ticket.findFi
 
 // Билет другого сеанса опознан, но его данные не раскрываются: сканер видит только отказ.
 const toOutcome = (ticket: TicketView | null, sessionId: number, admitted: boolean): TicketScanOutcome => {
-    const refused = ticket && { sessionId: ticket.sessionId, status: ticket.status, orderStatus: ticket.orderItem.order.status };
+    const refused = ticket && {
+        sessionId: ticket.sessionId, status: ticket.status, orderStatus: ticket.orderItem.order.status, sessionStatus: ticket.session.status,
+    };
     const result = admitted ? 'OK' : classifyRefusal(refused, sessionId);
     const visible = ticket && result !== 'WRONG_SESSION' && result !== 'NOT_FOUND';
     return { result, ticket: visible ? toCheckInTicket(ticket) : null };
@@ -119,7 +125,13 @@ const admitInTransaction = async (tx: Tx, input: CheckInInput, now: Date): Promi
 
     const lookup = toTicketLookup(input.code);
     const admitted = await tx.ticket.updateMany({
-        where: { ...lookup, sessionId: input.sessionId, status: 'VALID', orderItem: { order: { status: { in: ADMITTING_ORDER_STATUSES } } } },
+        where: {
+            ...lookup,
+            sessionId: input.sessionId,
+            status: 'VALID',
+            session: { status: { not: 'CANCELLED' } },
+            orderItem: { order: { status: { in: ADMITTING_ORDER_STATUSES } } },
+        },
         data: { status: 'USED', usedAt: now, usedById: input.actorId },
     });
     const ticket = await findTicket(tx, lookup);
