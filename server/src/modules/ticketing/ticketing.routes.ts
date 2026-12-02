@@ -10,6 +10,7 @@ import {
     publishSeatMapController,
     updateSeatsController,
 } from './venue.controller';
+import { checkInStatsController, scanTicketController, undoCheckInController } from './checkin.controller';
 import {
     changeSessionStatusController,
     createEventController,
@@ -68,6 +69,11 @@ router.post('/admin/sessions/:sessionId/status', ...staff, asyncHandler(changeSe
 router.post('/admin/orders/:orderId/resend', ...staff, asyncHandler(resendTicketsController));
 
 // Публичный API витрины — без роли персонала, см. public.routes.ts.
+// Проверка билетов на входе.
+router.post('/admin/check-in/scan', ...staff, asyncHandler(scanTicketController));
+router.post('/admin/check-in/tickets/:ticketId/undo', ...staff, asyncHandler(undoCheckInController));
+router.get('/admin/check-in/sessions/:sessionId/stats', ...staff, asyncHandler(checkInStatsController));
+
 router.use('/public', publicRouter);
 router.post('/webhooks/mollie', asyncHandler(mollieWebhookController));
 // Тестовая оплата для разработки: без флага оба маршрута отвечают 404.

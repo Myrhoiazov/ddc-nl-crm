@@ -98,7 +98,7 @@ staff resend and check-in are still planned — see `docs/ticketing/IMPLEMENTATI
 - **Purpose**: the right of one buyer to one assigned seat of one session.
 - **Identity**: `id`; `orderItemId` unique, so every paid seat gets exactly one ticket. `codeHash`
   and `shortCode` are unique: the database rejects a repeated issue.
-- **States**: `VALID` → `USED` / `VOID` (both planned for check-in and refunds).
+- **States**: `VALID` → `USED` (check-in) → `VALID` (undone by staff, audited); `VOID` is planned for refunds.
 - **Invariants**:
   - The opaque token is `v<version>.<base64url HMAC>` over the order-item id and a random 128-bit
     nonce. Only its SHA-256 hash, nonce and key version are stored; the token carries no buyer or
@@ -110,6 +110,20 @@ staff resend and check-in are still planned — see `docs/ticketing/IMPLEMENTATI
     opaque access token. Tokens are rebuilt from the stored nonce/version and accepted only when
     their hash matches `codeHash` (`ticket.service.ts`). The JSON omits hashes, short codes and
     internal ids; the QR in the PDF encodes the opaque token alone (`ticket.pdf.service.ts`).
+
+### Check-in
+
+- **Purpose**: let staff at the door admit each ticket exactly once.
+- **Invariants**:
+  - Admission is one conditional update `VALID → USED` scoped to the code and the session
+    (`checkin.service.ts` → `checkInTicket`), so any number of simultaneous scans of one ticket
+    admit exactly one. The code is the QR token or the 8-character short code typed by hand.
+  - Every scan writes a `TicketCheckInAttempt` row with its result: `OK`, `ALREADY_USED`, `VOID`,
+    `WRONG_SESSION`, `NOT_FOUND`. A ticket of another session is refused without showing its data.
+  - Undoing an admission is `USED → VALID` only, by staff, with a `CHECK_IN_UNDONE` audit record.
+- **API** (staff): `POST /admin/check-in/scan {sessionId, code}` (a refusal is a normal `200`
+  answer with its result), `POST /admin/check-in/tickets/:id/undo`,
+  `GET /admin/check-in/sessions/:id/stats` (`{total, used}`, void tickets excluded).
 
 ### TicketDelivery
 

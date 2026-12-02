@@ -77,6 +77,15 @@ enum TicketStatus {
   VOID
 }
 
+// Итог одного сканирования на входе.
+enum TicketCheckInResult {
+  OK
+  ALREADY_USED
+  VOID
+  WRONG_SESSION
+  NOT_FOUND
+}
+
 enum TicketDeliveryType {
   TICKETS
   RESEND
@@ -213,6 +222,7 @@ model TicketSession {
   holds   TicketHold[]
   orders  TicketOrder[]
   tickets Ticket[]
+  checkInAttempts TicketCheckInAttempt[]
 
   @@index([eventId, startsAt])
   @@index([seatMapId])
@@ -415,9 +425,28 @@ model Ticket {
 
   orderItem TicketOrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   session   TicketSession   @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  checkInAttempts TicketCheckInAttempt[]
 
   @@index([sessionId, status])
   @@map("tickets")
+}
+
+// Журнал каждого сканирования на входе, включая неудачные: по нему разбирают спорные проходы.
+// ticketId пуст, когда код не опознан. Сам код не хранится — он равен билету.
+model TicketCheckInAttempt {
+  id          Int                 @id @default(autoincrement())
+  ticketId    Int?                @map("ticket_id")
+  sessionId   Int                 @map("session_id")
+  result      TicketCheckInResult
+  scannedById Int?                @map("scanned_by_id")
+  createdAt   DateTime            @default(now()) @map("created_at")
+
+  ticket  Ticket?       @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  session TicketSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([ticketId])
+  @@map("ticket_check_in_attempts")
 }
 
 // Outbox писем о билетах. Отправка захватывает строку условным UPDATE, сетевой вызов — вне транзакции.

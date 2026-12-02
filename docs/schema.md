@@ -464,6 +464,7 @@ providerUserId — стабильный OIDC subject от провайдера, 
 ### Enum TicketPaymentMode: TEST | LIVE
 ### Enum TicketPaymentEventSource: WEBHOOK | RECONCILE | RETURN
 ### Enum TicketStatus: VALID | USED | VOID
+### Enum TicketCheckInResult: OK | ALREADY_USED | VOID | WRONG_SESSION | NOT_FOUND
 ### Enum TicketDeliveryType: TICKETS | RESEND | REFUND_NOTICE | RECOVERY_LINK
 ### Enum TicketDeliveryStatus: PENDING | SENDING | SENT | FAILED
 
@@ -551,6 +552,13 @@ providerUserId — стабильный OIDC subject от провайдера, 
 - Поля: id; orderItemId @unique; sessionId; codeHash @unique (SHA-256, CHAR(64)); shortCode @unique (8 символов); tokenNonce (CHAR(32)); tokenVersion (1); status (VALID); issuedAt; usedAt?; usedById?; voidedAt?; voidReason?; createdAt
 - Индекс: (sessionId, status)
 - Связи: orderItem -> TicketOrderItem (Restrict, onUpdate Restrict); session -> TicketSession (Restrict)
+
+### TicketCheckInAttempt (таблица `ticket_check_in_attempts`)
+Журнал каждого сканирования билета на входе, включая неудачные. Сам код не хранится — он равен
+билету; `ticketId` пуст, когда код не опознан.
+- Поля: id; ticketId?; sessionId; result; scannedById?; createdAt
+- Индексы: (sessionId, createdAt); (ticketId)
+- Связи: ticket -> Ticket? (SetNull); session -> TicketSession (Cascade)
 
 ### TicketDelivery (таблица `ticket_deliveries`)
 Outbox писем о билетах. Строка создаётся в транзакции подтверждения заказа; отправка захватывает
