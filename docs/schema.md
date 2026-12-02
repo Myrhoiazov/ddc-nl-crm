@@ -464,6 +464,7 @@ providerUserId — стабильный OIDC subject от провайдера, 
 ### Enum TicketPaymentMode: TEST | LIVE
 ### Enum TicketPaymentEventSource: WEBHOOK | RECONCILE | RETURN
 ### Enum TicketStatus: VALID | USED | VOID
+### Enum TicketRefundStatus: PENDING | COMPLETED | FAILED
 ### Enum TicketCheckInResult: OK | ALREADY_USED | VOID | WRONG_SESSION | NOT_FOUND
 ### Enum TicketDeliveryType: TICKETS | RESEND | REFUND_NOTICE | RECOVERY_LINK
 ### Enum TicketDeliveryStatus: PENDING | SENDING | SENT | FAILED
@@ -552,6 +553,14 @@ providerUserId — стабильный OIDC subject от провайдера, 
 - Поля: id; orderItemId @unique; sessionId; codeHash @unique (SHA-256, CHAR(64)); shortCode @unique (8 символов); tokenNonce (CHAR(32)); tokenVersion (1); status (VALID); issuedAt; usedAt?; usedById?; voidedAt?; voidReason?; createdAt
 - Индекс: (sessionId, status)
 - Связи: orderItem -> TicketOrderItem (Restrict, onUpdate Restrict); session -> TicketSession (Restrict)
+
+### TicketRefund (таблица `ticket_refunds`)
+Возврат по заказу, целиком или за часть мест; создаётся менеджером вручную. `refundKey` уходит
+в Mollie как metadata, по нему повтор находит уже созданный возврат. `TicketOrderItem.refundId`
+указывает, каким возвратом снята позиция.
+- Поля: id; orderId; refundKey (unique); status (PENDING); amountCents; currency (EUR); reason; mollieRefundId?; lastError?; createdById?; createdAt; completedAt?
+- Индексы: (orderId); (status)
+- Связи: order -> TicketOrder (Restrict); items -> TicketOrderItem[]
 
 ### TicketCheckInAttempt (таблица `ticket_check_in_attempts`)
 Журнал каждого сканирования билета на входе, включая неудачные. Сам код не хранится — он равен

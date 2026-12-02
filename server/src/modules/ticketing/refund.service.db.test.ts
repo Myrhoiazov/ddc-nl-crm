@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { PrismaClient } from '@prisma/client';
+import { checkInTicket } from './checkin.service';
+import { createEvent, createSession, publishSession } from './event.service';
+import { createPrismaHoldRepository } from './hold.repository';
+import { createHold } from './hold.service';
+import { createOrder } from './order.service';
+import { fakeGateway, settleFakePayment } from './payment.fake-gateway';
+import { startPayment, syncPayment } from './payment.service';
+import type { PaymentConfig, TicketPaymentGateway } from './payment.types';
+import { requestRefund, retryRefund } from './refund.service';
+import { getPaidTicketBundle } from './ticket.service';
+import { createSeatMap, createVenue, getSeatMap, publishSeatMap } from './venue.service';
+
+// Возвраты на реальной MySQL: деньги, места и билеты меняются согласованно, повтор безопасен.
+
+const databaseUrl = process.env.TICKETING_TEST_DATABASE_URL;
+const skip = databaseUrl ? false : 'TICKETING_TEST_DATABASE_URL is not set';
+const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl ?? 'mysql://unused' } } });
+const TOKEN_SECRET = 'r'.repeat(32);
+const ticketTokens = { secret: 't'.repeat(32), version: 1 };
+const config: PaymentConfig = { mode: 'TEST', returnUrl: 'https://tickets.example.test/return', webhookUrl: 'https://tickets.example.test/webhook' };
+const MANAGER = 5;
+const deps = { prisma, gateway: fakeGateway };
+
+const buyThreeSeats = async () => {
+    const venue = await createVenue(prisma, { name: `Refund venue ${randomUUID()}` });
+    const created = await createSeatMap(prisma, venue.id, { name: 'Hall', blocks: [{ categoryName: 'Standard', rows: 1, seatsPerRow: 4 }] });
+    const seatMapId = created.kind === 'created' ? created.seatMapId : 0;
+    await publishSeatMap(prisma, seatMapId);
+    const seatMap = await getSeatMap(prisma, seatMapId);
+    const event = await createEvent(prisma, { title: 'Refund concert' });
+    const session = await createSession(prisma, event.id, {
+        seatMapId, startsAt: new Date(Date.now() + 86_400_000).toISOString(), prices: [{ categoryId: seatMap?.categories[0].id ?? 0, priceCents: 2500 }],
+    });
+    const sessionId = session.kind === 'created' ? session.sessionId : 0;
+    await publishSession(prisma, sessionId);
+    const seatIds = (seatMap?.seats ?? []).slice(0, 3).map((seat) => seat.id);
+    const hold = await createHold({ repository: createPrismaHoldRepository(prisma), tokenSecret: TOKEN_SECRET }, { sessionId, seatIds });
+    const order = await createOrder({ prisma, tokenSecret: TOKEN_SECRET, settings: { feeCents: 150 } }, {
+        holdToken: hold.kind === 'held' ? hold.holdToken : '', buyer: { name: 'Anna de Vries', email: 'anna@example.com', locale: 'nl' },
+    });
+    if (!('order' in order)) throw new Error('order was rejected');
+    const paymentDeps = { prisma, gateway: fakeGateway, config, ticketTokens };
+    await startPayment(paymentDeps, order.order.id);
+    const payment = await prisma.ticketPayment.findFirstOrThrow({ where: { orderId: order.order.id } });
+    settleFakePayment(payment.molliePaymentId ?? '', 'paid');
+    await syncPayment(paymentDeps, payment.molliePaymentId ?? '', 'WEBHOOK');
+    const items = await prisma.ticketOrderItem.findMany({ where: { orderId: order.order.id }, orderBy: { seatId: 'asc' }, include: { ticket: true } });
+    return { orderId: order.order.id, sessionId, accessToken: order.accessToken, items };
+};
+
+const orderState = async (orderId: number) => {
+    const order = await prisma.ticketOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: { orderBy: { seatId: 'asc' }, include: { ticket: true } } } });
+    return {
+        status: order.status,
+        refundedCents: order.refundedCents,
+        items: order.items.map((item) => item.status),
+        tickets: order.items.map((item) => item.ticket?.status),
+    };
+};
+
+const seatStatuses = async (sessionId: number) => (
+    (await prisma.ticketSessionSeat.findMany({ where: { sessionId }, orderBy: { seatId: 'asc' } })).map((seat) => seat.status)
+);
+
+test.after(async () => { await prisma.$disconnect(); });
+
+test('refunding one seat returns its price, voids its ticket and frees the seat', { skip }, async () => {
+    const { orderId, sessionId, accessToken, items } = await buyThreeSeats();
+
+    const outcome = await requestRefund(deps, { orderId, itemIds: [items[1].id], reason: 'Guest cannot come', actorId: MANAGER });
+
+    assert.equal(outcome.kind, 'completed');
+    assert.equal('amountCents' in outcome && outcome.amountCents, 2500);
+    assert.deepEqual(await orderState(orderId), {
+        status: 'PARTIALLY_REFUNDED', refundedCents: 2500, items: ['ACTIVE', 'REFUNDED', 'ACTIVE'], tickets: ['VALID', 'VOID', 'VALID'],
+    });
+    assert.deepEqual(await seatStatuses(sessionId), ['SOLD', 'AVAILABLE', 'SOLD', 'AVAILABLE']);
+    const refund = await prisma.ticketRefund.findFirstOrThrow({ where: { orderId } });
+    assert.deepEqual([refund.status, refund.createdById, refund.reason, Boolean(refund.mollieRefundId)], ['COMPLETED', MANAGER, 'Guest cannot come', true]);
+    assert.equal(await prisma.ticketAuditLog.count({ where: { entityType: 'order', entityId: orderId, action: 'REFUNDED' } }), 1);
+
+    // Оставшиеся билеты по-прежнему доступны покупателю и действуют на входе; возвращённый — нет.
+    const bundle = await getPaidTicketBundle({ prisma, tokens: ticketTokens }, accessToken);
+    assert.equal(bundle?.tickets.length, 2);
+    assert.equal((await checkInTicket({ prisma }, { sessionId, code: items[1].ticket?.shortCode ?? '', actorId: 1 })).result, 'VOID');
+    assert.equal((await checkInTicket({ prisma }, { sessionId, code: items[0].ticket?.shortCode ?? '', actorId: 1 })).result, 'OK');
+});
+
+test('refunding the rest returns everything that was paid, fee included, and never more', { skip }, async () => {
+    const { orderId, sessionId, items } = await buyThreeSeats();
+    await requestRefund(deps, { orderId, itemIds: [items[0].id], reason: 'First part', actorId: MANAGER });
+
+    const rest = await requestRefund(deps, { orderId, itemIds: [], reason: 'Session cancelled', actorId: MANAGER });
+
+    assert.equal('amountCents' in rest && rest.amountCents, 5150);
+    assert.deepEqual(await orderState(orderId), {
+        status: 'REFUNDED', refundedCents: 7650, items: ['REFUNDED', 'REFUNDED', 'REFUNDED'], tickets: ['VOID', 'VOID', 'VOID'],
+    });
+    assert.deepEqual(await seatStatuses(sessionId), ['AVAILABLE', 'AVAILABLE', 'AVAILABLE', 'AVAILABLE']);
+    assert.deepEqual(await requestRefund(deps, { orderId, itemIds: [], reason: 'Again', actorId: MANAGER }), { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+});
+
+test('a ticket that was used at the door cannot be refunded', { skip }, async () => {
+    const { orderId, sessionId, items } = await buyThreeSeats();
+    await checkInTicket({ prisma }, { sessionId, code: items[0].ticket?.shortCode ?? '', actorId: 1 });
+
+    assert.deepEqual(await requestRefund(deps, { orderId, itemIds: [items[0].id], reason: 'Wants money back', actorId: MANAGER }), { kind: 'rejected', reason: 'TICKET_USED' });
+    assert.deepEqual(await requestRefund(deps, { orderId, itemIds: [], reason: 'Whole order', actorId: MANAGER }), { kind: 'rejected', reason: 'TICKET_USED' });
+
+    assert.deepEqual(await orderState(orderId), { status: 'PAID', refundedCents: 0, items: ['ACTIVE', 'ACTIVE', 'ACTIVE'], tickets: ['USED', 'VALID', 'VALID'] });
+    assert.equal(await prisma.ticketRefund.count({ where: { orderId } }), 0);
+    assert.equal((await requestRefund(deps, { orderId, itemIds: [items[1].id, items[2].id], reason: 'The other two', actorId: MANAGER })).kind, 'completed');
+});
+
+test('when the provider fails the ticket is already void, money is not counted, and a retry completes once', { skip }, async () => {
+    const { orderId, sessionId, items } = await buyThreeSeats();
+    let calls = 0;
+    const keys: string[] = [];
+    const flaky: TicketPaymentGateway = {
+        ...fakeGateway,
+        async refundPayment(params) {
+            calls += 1;
+            keys.push(params.refundKey);
+            if (calls === 1) throw new Error('Mollie is unreachable');
+            if (!fakeGateway.refundPayment) throw new Error('fake gateway has no refunds');
+            return fakeGateway.refundPayment(params);
+        },
+    };
+
+    const failed = await requestRefund({ prisma, gateway: flaky }, { orderId, itemIds: [items[2].id], reason: 'Double booking', actorId: MANAGER });
+    assert.equal(failed.kind, 'failed');
+    const refundId = 'refundId' in failed ? failed.refundId : 0;
+    assert.deepEqual(await orderState(orderId), { status: 'PAID', refundedCents: 0, items: ['ACTIVE', 'ACTIVE', 'REFUNDED'], tickets: ['VALID', 'VALID', 'VOID'] });
+    assert.deepEqual(await seatStatuses(sessionId), ['SOLD', 'SOLD', 'SOLD', 'AVAILABLE']);
+    const stored = await prisma.ticketRefund.findUniqueOrThrow({ where: { id: refundId } });
+    assert.deepEqual([stored.status, stored.lastError], ['FAILED', 'Mollie is unreachable']);
+
+    assert.equal((await retryRefund({ prisma, gateway: flaky }, refundId)).kind, 'completed');
+    assert.equal((await retryRefund({ prisma, gateway: flaky }, refundId)).kind, 'completed');
+
+    assert.equal(calls, 2);
+    assert.equal(keys[0], keys[1]);
+    assert.deepEqual(await orderState(orderId), { status: 'PARTIALLY_REFUNDED', refundedCents: 2500, items: ['ACTIVE', 'ACTIVE', 'REFUNDED'], tickets: ['VALID', 'VALID', 'VOID'] });
+    assert.deepEqual(await seatStatuses(sessionId), ['SOLD', 'SOLD', 'AVAILABLE', 'AVAILABLE']);
+});
+
+test('two managers refunding the same seat at once return the money once', { skip }, async () => {
+    const { orderId, items } = await buyThreeSeats();
+    const input = { orderId, itemIds: [items[0].id], reason: 'Same request', actorId: MANAGER };
+
+    const outcomes = await Promise.all([requestRefund(deps, input), requestRefund(deps, input)]);
+
+    assert.deepEqual(outcomes.map((outcome) => outcome.kind).sort(), ['completed', 'rejected']);
+    assert.equal((await orderState(orderId)).refundedCents, 2500);
+    assert.equal(await prisma.ticketRefund.count({ where: { orderId, status: 'COMPLETED' } }), 1);
+});
+
+test('unknown orders and refunds are reported as such', { skip }, async () => {
+    assert.deepEqual(await requestRefund(deps, { orderId: 999_999_999, itemIds: [], reason: 'Nothing', actorId: MANAGER }), { kind: 'rejected', reason: 'ORDER_NOT_FOUND' });
+    assert.deepEqual(await retryRefund(deps, 999_999_999), { kind: 'rejected', reason: 'REFUND_NOT_FOUND' });
+});

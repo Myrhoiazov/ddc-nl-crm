@@ -128,6 +128,30 @@ staff resend and check-in are still planned — see `docs/ticketing/IMPLEMENTATI
   session choice, entrance counter, camera scanner on the browser's `BarcodeDetector`, manual code
   entry and undo. Where the browser has no QR detector the page works with manual entry only.
 
+### Refunds
+
+- **Purpose**: staff return money for a whole order or for some of its seats. There are no
+  automatic refunds: cancelling a session (`CANCELLED`, from any selling state, irreversible) only
+  stops sales and entry, and each order is then refunded by a manager.
+- **Invariants** (`refund.policy.ts`, `refund.service.ts`):
+  - Only a `PAID` or `PARTIALLY_REFUNDED` order is refundable, only its own `ACTIVE` items, and
+    never an item whose ticket is `USED`.
+  - Refunding all remaining items returns the rest of what was paid, service fee included;
+    refunding some returns the prices of those seats. Refunds never exceed the order total.
+  - Step 1, one transaction: a `TicketRefund` row (`PENDING`) is created, the items become
+    `REFUNDED` and their tickets `VOID`. Conditional updates make two simultaneous requests for
+    the same seat produce one refund. Step 2: Mollie is asked to refund, with the refund key in
+    metadata so a repeat finds the existing refund. Step 3, one transaction: the refund becomes
+    `COMPLETED`, the order's `refundedCents` and status are updated, the seats return to sale and
+    an audit record is written.
+  - If Mollie fails, the refund is `FAILED`: the ticket is already void, the money is not counted
+    as returned, the seat stays out of sale, and staff retry the same refund.
+  - A partially refunded order keeps its remaining tickets: they are served to the buyer and
+    admitted at the door; void tickets are left out of the bundle and the PDF.
+- **API** (staff): `POST /admin/orders/:id/refunds {itemIds?, reason}` (no `itemIds` — the whole
+  order; `201` completed, `502` not confirmed by the provider, `409` with a reason),
+  `POST /admin/refunds/:id/retry`.
+
 ### TicketDelivery
 
 - **Purpose**: durable email outbox for tickets, resends, recovery links and refund notices.

@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient, TicketCheckInResult } from '@prisma/client';
+import type { Prisma, PrismaClient, TicketCheckInResult, TicketOrderStatus } from '@prisma/client';
 import { hashTicketToken } from './ticket.policy';
 
 // Проверка билетов на входе. Проход отмечает один условный UPDATE: из любого числа
@@ -77,6 +77,10 @@ const toCheckInTicket = (ticket: TicketView): CheckInTicket => ({
     buyerName: ticket.orderItem.order.buyerName,
 });
 
+// Заказы, по билетам которых пускают: оплаченный и возвращённый частично (у него остались
+// действующие билеты; возвращённые аннулированы сами).
+export const ADMITTING_ORDER_STATUSES: TicketOrderStatus[] = ['PAID', 'PARTIALLY_REFUNDED'];
+
 export interface RefusedTicket {
     sessionId: number;
     status: string;
@@ -89,7 +93,7 @@ export interface RefusedTicket {
 export const classifyRefusal = (ticket: RefusedTicket | null, sessionId: number): TicketCheckInResult => {
     if (!ticket) return 'NOT_FOUND';
     if (ticket.sessionId !== sessionId) return 'WRONG_SESSION';
-    if (ticket.status === 'VOID' || ticket.orderStatus !== 'PAID') return 'VOID';
+    if (ticket.status === 'VOID' || !(ADMITTING_ORDER_STATUSES as string[]).includes(ticket.orderStatus)) return 'VOID';
     return 'ALREADY_USED';
 };
 
@@ -115,7 +119,7 @@ const admitInTransaction = async (tx: Tx, input: CheckInInput, now: Date): Promi
 
     const lookup = toTicketLookup(input.code);
     const admitted = await tx.ticket.updateMany({
-        where: { ...lookup, sessionId: input.sessionId, status: 'VALID', orderItem: { order: { status: 'PAID' } } },
+        where: { ...lookup, sessionId: input.sessionId, status: 'VALID', orderItem: { order: { status: { in: ADMITTING_ORDER_STATUSES } } } },
         data: { status: 'USED', usedAt: now, usedById: input.actorId },
     });
     const ticket = await findTicket(tx, lookup);

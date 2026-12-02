@@ -84,8 +84,11 @@ interface PaidOrderForBundle {
     items: { ticket: StoredTicket | null }[];
 }
 
+// Билеты есть у оплаченного заказа и у возвращённого частично: у второго остались действующие.
+const ORDERS_WITH_TICKETS: TicketOrderStatus[] = [TicketOrderStatus.PAID, TicketOrderStatus.PARTIALLY_REFUNDED];
+
 const toPaidTicketBundle = (order: PaidOrderForBundle | null, secret: string): TicketBundle | null => {
-    if (!order || order.status !== TicketOrderStatus.PAID) return null;
+    if (!order || !ORDERS_WITH_TICKETS.includes(order.status)) return null;
 
     const event = toTicketEvent(order.eventSnapshot);
     if (!event) return null;
@@ -108,7 +111,8 @@ const loadPaidTicketBundle = async (
             status: true,
             eventSnapshot: true,
             items: {
-                where: { ticket: { isNot: null } },
+                // Аннулированные (возвращённые) билеты в комплект не входят.
+                where: { ticket: { is: { status: { not: 'VOID' } } } },
                 orderBy: { seatId: 'asc' },
                 select: { ticket: { select: storedTicketSelect } },
             },

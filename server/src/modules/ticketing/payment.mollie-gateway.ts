@@ -5,7 +5,9 @@ import {
     fromMollieAmount, readPaymentMetadata, TICKETING_PAYMENT_SOURCE, toMollieAmount, toMollieLocale,
 } from './payment.policy';
 import { fakeGateway, isFakePaymentEnabled } from './payment.fake-gateway';
-import type { CreateRemotePaymentParams, PaymentMode, RemotePayment, TicketPaymentGateway } from './payment.types';
+import type {
+    CreateRemotePaymentParams, PaymentMode, RefundRemoteParams, RemotePayment, RemoteRefund, TicketPaymentGateway,
+} from './payment.types';
 
 // Адаптер Mollie: общий клиент CRM, но собственные webhook и metadata.source='ticketing'.
 
@@ -57,7 +59,43 @@ const cancelPayment = async (molliePaymentId: string, mode: PaymentMode): Promis
     return toRemotePayment(await client.payments.cancel(molliePaymentId, options));
 };
 
-const mollieGateway: TicketPaymentGateway = { createPayment, getPayment, cancelPayment };
+// Возврат, который Mollie отменила или не смогла провести, существующим не считается.
+const DEAD_REFUND_STATUSES = ['failed', 'canceled'];
+
+const refundKeyOf = (metadata: unknown): string | null => {
+    const value = typeof metadata === 'string' ? safeParse(metadata) : metadata;
+    const key = (value as { refundKey?: unknown } | null)?.refundKey;
+    return typeof key === 'string' ? key : null;
+};
+
+const safeParse = (raw: string): unknown => {
+    try {
+        return JSON.parse(raw);
+    } catch {
+        return null;
+    }
+};
+
+// Ключ идемпотентности Mollie живёт час. Чтобы повтор через день не вернул деньги дважды,
+// сначала ищется возврат с тем же refundKey в metadata.
+const refundPayment = async (params: RefundRemoteParams): Promise<RemoteRefund> => {
+    const { client, usesOAuth } = await getMollieClientContext(params.mode);
+    const context = { paymentId: params.molliePaymentId, ...(usesOAuth ? { testmode: params.mode === 'TEST' } : {}) };
+    const existing = await client.paymentRefunds.page(context);
+    const found = existing.find((refund) => refundKeyOf(refund.metadata) === params.refundKey && !DEAD_REFUND_STATUSES.includes(refund.status));
+    if (found) return { id: found.id, status: found.status };
+
+    const refund = await client.paymentRefunds.create({
+        ...context,
+        amount: { currency: params.currency, value: toMollieAmount(params.amountCents) },
+        description: params.description,
+        metadata: { source: TICKETING_PAYMENT_SOURCE, refundKey: params.refundKey },
+        idempotencyKey: params.refundKey,
+    });
+    return { id: refund.id, status: refund.status };
+};
+
+const mollieGateway: TicketPaymentGateway = { createPayment, getPayment, cancelPayment, refundPayment };
 
 let override: TicketPaymentGateway | null = null;
 

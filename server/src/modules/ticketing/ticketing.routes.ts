@@ -33,6 +33,7 @@ import {
 } from './manage.controller';
 import { mollieWebhookController } from './payment.controller';
 import { fakeCheckoutPageController, fakeCheckoutSettleController } from './payment.fake-checkout';
+import { requestRefundController, retryRefundController } from './refund.controller';
 import { resendTicketsController } from './ticket-delivery.controller';
 import publicRouter from './public.routes';
 
@@ -69,6 +70,10 @@ router.post('/admin/sessions/:sessionId/status', ...staff, asyncHandler(changeSe
 router.post('/admin/orders/:orderId/resend', ...staff, asyncHandler(resendTicketsController));
 
 // Публичный API витрины — без роли персонала, см. public.routes.ts.
+// Возвраты: только вручную, целиком или за часть мест.
+router.post('/admin/orders/:orderId/refunds', ...staff, asyncHandler(requestRefundController));
+router.post('/admin/refunds/:refundId/retry', ...staff, asyncHandler(retryRefundController));
+
 // Проверка билетов на входе.
 router.post('/admin/check-in/scan', ...staff, asyncHandler(scanTicketController));
 router.post('/admin/check-in/tickets/:ticketId/undo', ...staff, asyncHandler(undoCheckInController));

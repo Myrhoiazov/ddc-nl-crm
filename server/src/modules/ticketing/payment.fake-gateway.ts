@@ -1,4 +1,6 @@
-import type { CreateRemotePaymentParams, RemotePayment, TicketPaymentGateway } from './payment.types';
+import type {
+    CreateRemotePaymentParams, RefundRemoteParams, RemotePayment, RemoteRefund, TicketPaymentGateway,
+} from './payment.types';
 
 // Тестовая оплата для разработки: вместо Mollie покупатель попадает на страницу этого же
 // сервера с кнопками «оплатить» и «отказаться». Платёж проходит тот же путь, что и настоящий:
@@ -73,7 +75,21 @@ const getPayment = async (paymentId: string): Promise<RemotePayment> => {
 
 const cancelPayment = async (paymentId: string): Promise<RemotePayment> => settleFakePayment(paymentId, 'canceled').remote;
 
-export const fakeGateway: TicketPaymentGateway = { createPayment, getPayment, cancelPayment };
+const refunds = new Map<string, RemoteRefund>();
+
+// Тестовый возврат: тот же ключ даёт тот же возврат, деньги никуда не двигаются.
+const refundPayment = async (params: RefundRemoteParams): Promise<RemoteRefund> => {
+    const payment = payments.get(params.molliePaymentId);
+    if (!payment) throw new Error(`Unknown fake payment ${params.molliePaymentId}`);
+    const existing = refunds.get(params.refundKey);
+    if (existing) return existing;
+    const refund: RemoteRefund = { id: `re_fake${refunds.size + 1}`, status: 'refunded' };
+    refunds.set(params.refundKey, refund);
+    payment.remote = { ...payment.remote, refundedCents: payment.remote.refundedCents + params.amountCents };
+    return refund;
+};
+
+export const fakeGateway: TicketPaymentGateway = { createPayment, getPayment, cancelPayment, refundPayment };
 
 export const findFakePayment = (paymentId: string): FakePayment | null => payments.get(paymentId) ?? null;
 
@@ -96,4 +112,5 @@ export function settleFakePayment(paymentId: string, outcome: FakeOutcome, now: 
 export const resetFakePayments = () => {
     payments.clear();
     idByIdempotencyKey.clear();
+    refunds.clear();
 };

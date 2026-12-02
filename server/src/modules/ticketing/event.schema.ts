@@ -26,7 +26,7 @@ export const createSessionSchema = z.object({
 }).strict();
 
 export const sessionStatusSchema = z.object({
-    status: z.enum(['ON_SALE', 'PAUSED', 'CLOSED']),
+    status: z.enum(['ON_SALE', 'PAUSED', 'CLOSED', 'CANCELLED']),
 }).strict();
 
 // Типы объявлены явно: без strictNullChecks z.infer делает все поля необязательными.
@@ -50,4 +50,4 @@ export interface CreateSessionInput {
     prices: SessionPriceInput[];
 }
 
-export type ManualSessionStatus = 'ON_SALE' | 'PAUSED' | 'CLOSED';
+export type ManualSessionStatus = 'ON_SALE' | 'PAUSED' | 'CLOSED' | 'CANCELLED';

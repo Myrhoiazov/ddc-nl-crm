@@ -40,7 +40,13 @@ test('manual status changes never reopen a closed session or publish a draft', (
     assert.deepEqual(allowedSourceStatuses('ON_SALE'), ['PAUSED']);
     assert.deepEqual(allowedSourceStatuses('CLOSED'), ['ON_SALE', 'PAUSED']);
     assert.equal(sessionStatusSchema.safeParse({ status: 'DRAFT' }).success, false);
-    assert.equal(sessionStatusSchema.safeParse({ status: 'CANCELLED' }).success, false);
+});
+
+test('a session can be cancelled from any selling state and never comes back', () => {
+    assert.deepEqual(allowedSourceStatuses('CANCELLED'), ['ON_SALE', 'PAUSED', 'CLOSED']);
+    assert.equal(sessionStatusSchema.safeParse({ status: 'CANCELLED' }).success, true);
+    const targets = ['ON_SALE', 'PAUSED', 'CLOSED', 'CANCELLED'] as const;
+    assert.equal(targets.some((target) => (allowedSourceStatuses(target) as string[]).includes('CANCELLED')), false);
 });
 
 test('session and event schemas reject malformed input', () => {

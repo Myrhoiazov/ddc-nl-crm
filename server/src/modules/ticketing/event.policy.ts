@@ -37,11 +37,13 @@ export const isSalesWindowValid = (window: { startsAt: Date; salesStartAt: Date 
 };
 
 // Ручные переходы статуса сеанса. Публикация (DRAFT -> ON_SALE) — отдельная операция с
-// генерацией инвентаря; CLOSED и CANCELLED обратно не открываются.
+// генерацией инвентаря; CLOSED и CANCELLED обратно не открываются. Отмена сеанса только
+// прекращает продажу и вход: деньги возвращает менеджер по каждому заказу отдельно.
 const ALLOWED_FROM: Record<ManualSessionStatus, ManualSessionStatus[]> = {
     ON_SALE: ['PAUSED'],
     PAUSED: ['ON_SALE'],
     CLOSED: ['ON_SALE', 'PAUSED'],
+    CANCELLED: ['ON_SALE', 'PAUSED', 'CLOSED'],
 };
 
 export const allowedSourceStatuses = (target: ManualSessionStatus): ManualSessionStatus[] => ALLOWED_FROM[target];

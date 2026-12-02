@@ -11,12 +11,15 @@ const sessionOrderSelect = {
     buyerEmail: true,
     buyerPhone: true,
     totalCents: true,
+    refundedCents: true,
     currency: true,
     createdAt: true,
     paidAt: true,
     items: {
         orderBy: { seatId: 'asc' },
         select: {
+            id: true,
+            status: true,
             sectionLabel: true,
             rowLabel: true,
             seatLabel: true,
@@ -25,12 +28,16 @@ const sessionOrderSelect = {
             ticket: { select: { shortCode: true, status: true } },
         },
     },
+    refunds: {
+        orderBy: { id: 'asc' },
+        select: { id: true, status: true, amountCents: true, reason: true, createdAt: true, completedAt: true },
+    },
 } as const satisfies Prisma.TicketOrderSelect;
 
 export type SessionOrder = Prisma.TicketOrderGetPayload<{ select: typeof sessionOrderSelect }>;
 
 // Оплаченные идут первыми: это и есть покупатели. Внутри группы — сначала новые.
-const STATUS_ORDER: Record<string, number> = { PAID: 0, NEEDS_REVIEW: 1, PENDING_PAYMENT: 2 };
+const STATUS_ORDER: Record<string, number> = { PAID: 0, PARTIALLY_REFUNDED: 0, NEEDS_REVIEW: 1, PENDING_PAYMENT: 2 };
 const LAST = 3;
 
 export const sortSessionOrders = <T extends { status: string; createdAt: Date }>(orders: T[]): T[] => (

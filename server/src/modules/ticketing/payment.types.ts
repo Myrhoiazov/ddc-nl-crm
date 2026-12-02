@@ -36,10 +36,26 @@ export interface CreateRemotePaymentParams {
     idempotencyKey: string;
 }
 
+export interface RefundRemoteParams {
+    molliePaymentId: string;
+    mode: PaymentMode;
+    amountCents: number;
+    currency: string;
+    // Ключ возврата: по нему провайдер не создаёт второй возврат при повторе запроса.
+    refundKey: string;
+    description: string;
+}
+
+export interface RemoteRefund {
+    id: string;
+    status: string;
+}
+
 export interface TicketPaymentGateway {
     createPayment(params: CreateRemotePaymentParams): Promise<RemotePayment>;
     getPayment(molliePaymentId: string, mode: PaymentMode): Promise<RemotePayment>;
     cancelPayment?(molliePaymentId: string, mode: PaymentMode): Promise<RemotePayment>;
+    refundPayment?(params: RefundRemoteParams): Promise<RemoteRefund>;
 }
 
 export interface PaymentConfig {

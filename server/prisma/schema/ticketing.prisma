@@ -77,6 +77,14 @@ enum TicketStatus {
   VOID
 }
 
+// Возврат денег: PENDING — места и билеты уже сняты, запрос в Mollie ещё не подтверждён;
+// FAILED — Mollie отказала или не ответила, возврат можно повторить.
+enum TicketRefundStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 // Итог одного сканирования на входе.
 enum TicketCheckInResult {
   OK
@@ -329,6 +337,7 @@ model TicketOrder {
   items      TicketOrderItem[]
   payments   TicketPayment[]
   deliveries TicketDelivery[]
+  refunds    TicketRefund[]
 
   @@index([buyerEmail])
   @@index([sessionId, status])
@@ -348,15 +357,19 @@ model TicketOrderItem {
   categoryName String                @map("category_name")
   priceCents   Int                   @map("price_cents")
   status       TicketOrderItemStatus @default(ACTIVE)
+  // Возврат, которым снята эта позиция.
+  refundId     Int?                  @map("refund_id")
 
   order       TicketOrder        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   seat        TicketSeat         @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  refund      TicketRefund?      @relation(fields: [refundId], references: [id], onDelete: Restrict)
   sessionSeat TicketSessionSeat?
   ticket      Ticket?
 
   @@unique([orderId, seatId])
   @@index([sessionId, seatId])
   @@index([seatId])
+  @@index([refundId])
   @@map("ticket_order_items")
 }
 
@@ -429,6 +442,31 @@ model Ticket {
 
   @@index([sessionId, status])
   @@map("tickets")
+}
+
+// Возврат по заказу: целиком или за часть мест. Создаётся менеджером вручную.
+// refundKey уходит в Mollie как metadata: по нему повтор находит уже созданный возврат
+// и не возвращает деньги дважды.
+model TicketRefund {
+  id             Int                @id @default(autoincrement())
+  orderId        Int                @map("order_id")
+  refundKey      String             @unique @map("refund_key") @db.Char(36)
+  status         TicketRefundStatus @default(PENDING)
+  amountCents    Int                @map("amount_cents")
+  currency       String             @default("EUR") @db.Char(3)
+  reason         String             @db.VarChar(255)
+  mollieRefundId String?            @map("mollie_refund_id") @db.VarChar(64)
+  lastError      String?            @map("last_error") @db.VarChar(255)
+  createdById    Int?               @map("created_by_id")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  completedAt    DateTime?          @map("completed_at")
+
+  order TicketOrder       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  items TicketOrderItem[]
+
+  @@index([orderId])
+  @@index([status])
+  @@map("ticket_refunds")
 }
 
 // Журнал каждого сканирования на входе, включая неудачные: по нему разбирают спорные проходы.
