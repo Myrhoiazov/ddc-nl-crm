@@ -200,3 +200,95 @@
     border-radius: var(--radius-sm-redesigned);
     resize: vertical;
 }
+
+.buyers {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--card-border-redesigned);
+    gap: 12px;
+    padding-top: 16px;
+}
+
+.buyersTitle {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--sidebar-text-hover-redesigned);
+}
+
+.buyerList {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    gap: 12px;
+    list-style: none;
+}
+
+.buyer {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    border: 1px solid var(--card-border-redesigned);
+    border-radius: var(--radius-md-redesigned);
+    gap: 10px;
+}
+
+.buyerHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.buyerHead > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.buyerName {
+    font-size: 15px;
+    color: var(--sidebar-text-hover-redesigned);
+}
+
+.buyerHead > .buyerOrder {
+    align-items: center;
+    color: var(--sidebar-text-hover-redesigned);
+    flex-flow: row wrap;
+    gap: 10px;
+}
+
+.buyerSeats {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+    list-style: none;
+}
+
+.buyerSeat {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 4px 14px;
+}
+
+.ticketCode {
+    padding: 1px 8px;
+    font-size: 13px;
+    color: var(--sidebar-text-hover-redesigned);
+    background: var(--sidebar-hover-bg-redesigned);
+    border: 1px solid var(--card-border-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Кнопка повторной отправки — по ширине текста, а не на всю карточку покупателя. */
+.buyer > button {
+    align-self: flex-start;
+}

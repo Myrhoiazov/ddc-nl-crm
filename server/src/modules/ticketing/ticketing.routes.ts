@@ -23,6 +23,7 @@ import {
     deleteSeatMapController,
     deleteSessionController,
     deleteVenueController,
+    listSessionOrdersController,
     renameSeatMapController,
     setEventVisibilityController,
     updateEventController,
@@ -57,6 +58,7 @@ router.post('/admin/events/:eventId/visibility', ...staff, asyncHandler(setEvent
 router.delete('/admin/events/:eventId', ...staff, asyncHandler(deleteEventController));
 router.patch('/admin/sessions/:sessionId', ...staff, asyncHandler(updateSessionController));
 router.delete('/admin/sessions/:sessionId', ...staff, asyncHandler(deleteSessionController));
+router.get('/admin/sessions/:sessionId/orders', ...staff, asyncHandler(listSessionOrdersController));
 router.post('/admin/events', ...staff, asyncHandler(createEventController));
 router.post('/admin/events/:eventId/sessions', ...staff, asyncHandler(createSessionController));
 router.get('/admin/sessions/:sessionId', ...staff, asyncHandler(getSessionController));

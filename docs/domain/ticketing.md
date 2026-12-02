@@ -174,6 +174,10 @@ Managing what already exists (`manage.controller.ts`, `event-manage.service.ts`,
 - Sessions: `PATCH /sessions/:id` (start, doors, sales window, seat limit, hold time; prices only
   while `DRAFT`), `DELETE /sessions/:id`.
 - Venues and seat maps: `PATCH` / `DELETE /venues/:id`, `PATCH` (name) / `DELETE /seat-maps/:id`.
+- Buyers: `GET /sessions/:id/orders` lists the session's orders, paid first — buyer name and
+  contact, order number and total, seats, and each ticket's short code and status. Ticket tokens
+  and hashes never leave the server (`order-admin.service.ts`). The Events page shows this list in
+  the session panel and can queue the tickets email again (`POST /orders/:id/resend`).
 - Invariants: nothing with orders is deleted (`HAS_ORDERS`); a session with orders keeps its start
   time, because tickets already carry it; a seat map or venue used by any session is not deleted
   (`IN_USE`). Refusals answer `409` with a `reason` code the CRM page turns into text.

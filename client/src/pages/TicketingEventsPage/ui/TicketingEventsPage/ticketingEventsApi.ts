@@ -144,3 +144,39 @@ export const readRejectionReason = (error: unknown): string | null => {
     const reason = (error as { response?: { data?: { reason?: unknown } } })?.response?.data?.reason;
     return typeof reason === 'string' ? reason : null;
 };
+
+export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'NEEDS_REVIEW';
+
+export interface SessionOrderItem {
+    sectionLabel: string;
+    rowLabel: string;
+    seatLabel: string;
+    categoryName: string;
+    priceCents: number;
+    // Билет выпускается при оплате; shortCode — код для сверки на входе.
+    ticket: { shortCode: string; status: 'VALID' | 'USED' | 'VOID' } | null;
+}
+
+export interface SessionOrder {
+    id: number;
+    number: string;
+    status: OrderStatus;
+    buyerName: string;
+    buyerEmail: string;
+    buyerPhone: string | null;
+    totalCents: number;
+    currency: string;
+    createdAt: string;
+    paidAt: string | null;
+    items: SessionOrderItem[];
+}
+
+export const fetchSessionOrders = async (sessionId: number) => {
+    const { data } = await $apiPrivate.get<{ items: SessionOrder[] }>(`${BASE}/sessions/${sessionId}/orders`);
+    return data.items;
+};
+
+// Письмо с билетами ставится в очередь и уходит на адрес из заказа.
+export const postResendTickets = async (orderId: number) => {
+    await $apiPrivate.post(`${BASE}/orders/${orderId}/resend`);
+};

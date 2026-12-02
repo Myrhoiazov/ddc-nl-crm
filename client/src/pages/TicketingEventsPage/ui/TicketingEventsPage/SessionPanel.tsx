@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { SeatMapCanvas, type SeatState } from '@/entities/TicketSeatMap';
 import { Button, ButtonTheme } from '@/shared/ui/Button';
 import { ConfirmButton } from '@/shared/ui/ConfirmButton';
+import { SessionBuyers } from './SessionBuyers';
 import { SessionEditForm } from './SessionEditForm';
 import s from './TicketingEventsPage.module.scss';
 import { SessionStatusBadge } from './SessionStatusBadge';
@@ -83,6 +84,8 @@ export const SessionPanel = memo(({ session, onPublish, onChangeStatus, onEdit, 
         [session.seats],
     );
     const hasInventory = session.seats.length > 0;
+    // Список покупателей перечитывается, когда меняется число проданных мест.
+    const soldSeatsKey = String(session.seats.filter((seat) => seat.status === 'SOLD').length);
 
     return (
         <section className={s.card}>
@@ -104,6 +107,7 @@ export const SessionPanel = memo(({ session, onPublish, onChangeStatus, onEdit, 
                 seatStates={hasInventory ? seatStates : undefined}
             />
             <SessionActions session={session} onPublish={onPublish} onChangeStatus={onChangeStatus} />
+            {hasInventory && <SessionBuyers sessionId={session.id} currency={session.currency} refreshKey={soldSeatsKey} />}
             <SessionManage session={session} onEdit={onEdit} onDelete={onDelete} />
         </section>
     );

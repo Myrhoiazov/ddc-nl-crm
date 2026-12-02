@@ -13,6 +13,7 @@ import {
     type UpdateVenueInput,
 } from './manage.schema';
 import { deleteSeatMap, deleteVenue, renameSeatMap, updateVenue, type VenueManageResult } from './venue-manage.service';
+import { listSessionOrders } from './order-admin.service';
 import { parsePositiveId } from './venue.schema';
 import { getSeatMap } from './venue.service';
 
@@ -94,4 +95,10 @@ export const deleteSeatMapController = async (req: Request, res: Response) => {
     const seatMapId = parsePositiveId(req.params.seatMapId);
     if (!seatMapId) return invalidBody(res);
     return sendDone(res, await deleteSeatMap(prisma, seatMapId));
+};
+
+export const listSessionOrdersController = async (req: Request, res: Response) => {
+    const sessionId = parsePositiveId(req.params.sessionId);
+    const orders = sessionId ? await listSessionOrders(prisma, sessionId) : null;
+    return orders ? res.json({ items: orders }) : res.status(HTTP_NOT_FOUND).json({ message: 'Session not found' });
 };

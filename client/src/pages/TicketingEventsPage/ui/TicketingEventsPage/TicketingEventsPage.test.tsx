@@ -5,7 +5,8 @@ import { createReduxStore, ReduxStoreWithManager, StateSchema } from '@/app/prov
 import { RoleKey } from '@/entities/Role';
 import { $apiPrivate } from '@/shared/api/api';
 import TicketingEventsPage from './TicketingEventsPage';
-import type { SessionDetail, TicketEvent } from './ticketingEventsApi';
+import { summarizePaid } from './SessionBuyers';
+import type { SessionDetail, SessionOrder, TicketEvent } from './ticketingEventsApi';
 import { buildSessionChanges } from './SessionEditForm';
 import { isoToLocalInput, localInputToIso, parsePriceToCents } from './ticketingFormat';
 
@@ -63,7 +64,28 @@ const session: SessionDetail = {
 
 const venues = [{ name: 'Театр', seatMaps: [{ id: 9, name: 'Большой зал', version: 1, status: 'PUBLISHED' }, { id: 10, name: 'Черновик', version: 2, status: 'DRAFT' }] }];
 
+const paidOrder: SessionOrder = {
+    id: 11,
+    number: 'T-7K2M9QXA',
+    status: 'PAID',
+    buyerName: 'Anna de Vries',
+    buyerEmail: 'anna@example.com',
+    buyerPhone: null,
+    totalCents: 9000,
+    currency: 'EUR',
+    createdAt: '2027-02-01T10:00:00.000Z',
+    paidAt: '2027-02-01T10:02:00.000Z',
+    items: [
+        { sectionLabel: '', rowLabel: '1', seatLabel: '1', categoryName: 'VIP', priceCents: 4500, ticket: { shortCode: 'K7Q2M9XA', status: 'VALID' } },
+        { sectionLabel: 'Балкон', rowLabel: '2', seatLabel: '5', categoryName: 'VIP', priceCents: 4500, ticket: { shortCode: 'B3D8W1ZT', status: 'USED' } },
+    ],
+};
+const pendingOrder: SessionOrder = {
+    ...paidOrder, id: 12, number: 'T-PEND0001', status: 'PENDING_PAYMENT', buyerName: 'Пётр Иванов', buyerEmail: 'petr@example.com', paidAt: null,
+    totalCents: 4500, items: [{ sectionLabel: '', rowLabel: '3', seatLabel: '7', categoryName: 'VIP', priceCents: 4500, ticket: null }],
+};
 const respond = (url: string) => {
+    if (url.endsWith('/orders')) return { items: [paidOrder, pendingOrder] };
     if (url.endsWith('/events')) return { items: [event] };
     if (url.endsWith('/venues')) return { items: venues };
     if (url.includes('/seat-maps/')) return { categories };
@@ -257,4 +279,61 @@ test('isoToLocalInput is the inverse of localInputToIso', () => {
     expect(isoToLocalInput(localInputToIso('2027-03-01T19:00'))).toBe('2027-03-01T19:00');
     expect(isoToLocalInput(null)).toBe('');
     expect(isoToLocalInput('nonsense')).toBe('');
+});
+
+const openOnSaleSession = async () => {
+    const onSale = { ...session, status: 'ON_SALE', seats: [{ seatId: 1, status: 'SOLD', priceCents: 4500 }] };
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: /\/sessions\/7$/.test(url) ? onSale : respond(url) }));
+    await openSessionPanel();
+};
+
+test('a session lists its buyers with seats, ticket codes and the paid total', async () => {
+    await openOnSaleSession();
+
+    const buyers = await screen.findByRole('region', { name: 'Покупатели' });
+    expect(getMock).toHaveBeenCalledWith('/ticketing/admin/sessions/7/orders');
+    expect(await screen.findByText('Anna de Vries')).toBeInTheDocument();
+    expect(buyers).toHaveTextContent('anna@example.com');
+    expect(buyers).toHaveTextContent('T-7K2M9QXA');
+    expect(buyers).toHaveTextContent('ряд 1, место 1');
+    expect(buyers).toHaveTextContent('Балкон, ряд 2, место 5');
+    expect(buyers).toHaveTextContent('K7Q2M9XA');
+    expect(buyers).toHaveTextContent('B3D8W1ZT · использован');
+    expect(buyers).toHaveTextContent('Куплено билетов');
+});
+
+test('unpaid orders stay out of the buyers list until asked for', async () => {
+    await openOnSaleSession();
+    await screen.findByText('Anna de Vries');
+    expect(screen.queryByText('Пётр Иванов')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Показать неоплаченные заказы/ }));
+
+    expect(screen.getByText('Пётр Иванов')).toBeInTheDocument();
+    expect(screen.getByText('Ждёт оплаты')).toBeInTheDocument();
+    expect(screen.getByText('билет не выпущен')).toBeInTheDocument();
+});
+
+test('tickets of a paid order can be sent again, unpaid orders have no such button', async () => {
+    await openOnSaleSession();
+    await screen.findByText('Anna de Vries');
+    fireEvent.click(screen.getByRole('button', { name: /Показать неоплаченные заказы/ }));
+    expect(screen.getAllByRole('button', { name: 'Отправить билеты ещё раз' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить билеты ещё раз' }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/ticketing/admin/orders/11/resend'));
+    expect(await screen.findByText('Письмо с билетами поставлено в очередь')).toBeInTheDocument();
+});
+
+test('a draft session has no buyers section and asks for no orders', async () => {
+    await openSessionPanel();
+    expect(screen.queryByRole('region', { name: 'Покупатели' })).not.toBeInTheDocument();
+    expect(getMock).not.toHaveBeenCalledWith('/ticketing/admin/sessions/7/orders');
+});
+
+test('the paid summary counts only paid orders', () => {
+    const summary = summarizePaid([paidOrder, pendingOrder]);
+    expect([summary.paid.length, summary.other.length, summary.tickets, summary.totalCents]).toEqual([1, 1, 2, 9000]);
+    expect(summarizePaid([]).tickets).toBe(0);
 });

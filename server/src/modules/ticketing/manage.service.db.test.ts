@@ -6,6 +6,7 @@ import { deleteEvent, deleteSession, setEventHidden, updateEvent, updateSession 
 import { createEvent, createSession, publishSession } from './event.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { createHold } from './hold.service';
+import { listSessionOrders, sortSessionOrders } from './order-admin.service';
 import { createOrder } from './order.service';
 import { getPublicEvent, getPublicSession } from './public.service';
 import type { HoldServiceDeps } from './ticketing.types';
@@ -204,4 +205,27 @@ test('an unused seat map and venue are deleted; a seat map with a session is not
 
     assert.deepEqual(await deleteSession(prisma, used.sessionId), { kind: 'ok' });
     assert.deepEqual(await deleteVenue(prisma, used.venueId), { kind: 'ok' });
+});
+
+test('staff see the buyers of a session with their seats and no ticket secrets', { skip }, async () => {
+    const { sessionId, seatIds } = await createOnSaleSession();
+    await placeOrder(sessionId, seatIds[1]);
+
+    const orders = await listSessionOrders(prisma, sessionId);
+
+    assert.equal(orders?.length, 1);
+    const [order] = orders ?? [];
+    assert.deepEqual([order.buyerName, order.buyerEmail, order.status, order.totalCents], ['Anna de Vries', 'anna@example.com', 'PENDING_PAYMENT', 2500]);
+    assert.deepEqual(order.items.map((item) => [item.rowLabel, item.seatLabel, item.categoryName, item.ticket]), [['1', '2', 'Standard', null]]);
+    assert.equal(/accessTokenHash|codeHash|tokenNonce/.test(JSON.stringify(orders)), false);
+    assert.deepEqual(await listSessionOrders(prisma, (await createDraftSession()).sessionId), []);
+    assert.equal(await listSessionOrders(prisma, 999_999_999), null);
+});
+
+test('paid orders come first, then newest first', () => {
+    const order = (status: string, minute: number) => ({ status, createdAt: new Date(Date.UTC(2027, 0, 1, 10, minute)) });
+    const sorted = sortSessionOrders([order('EXPIRED', 5), order('PENDING_PAYMENT', 4), order('PAID', 1), order('PAID', 3), order('NEEDS_REVIEW', 2)]);
+    assert.deepEqual(sorted.map((item) => [item.status, item.createdAt.getUTCMinutes()]), [
+        ['PAID', 3], ['PAID', 1], ['NEEDS_REVIEW', 2], ['PENDING_PAYMENT', 4], ['EXPIRED', 5],
+    ]);
 });
