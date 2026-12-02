@@ -55,7 +55,7 @@ const holdSessionSelect = {
     currency: true,
     startsAt: true,
     doorsAt: true,
-    event: { select: { title: true } },
+    event: { select: { title: true, status: true } },
     seatMap: { select: { name: true, venue: { select: { name: true, address: true, city: true } } } },
 } as const;
 
@@ -150,6 +150,8 @@ const convertInTransaction = async (tx: Prisma.TransactionClient, params: Conver
     const existing = await findOrderByHoldId(tx, hold.id);
     if (existing) return { kind: 'existing', order: existing };
     if (!isSalesOpen(hold.session, params.now)) return { kind: 'rejected', reason: 'SALES_CLOSED' };
+    // Событие скрыли, пока покупатель держал места: новый заказ по нему не создаётся.
+    if (hold.session.event.status !== 'PUBLISHED') return { kind: 'rejected', reason: 'SALES_CLOSED' };
 
     if (!(await claimHold(tx, hold.id, params.now))) {
         // Параллельный checkout того же hold уже зафиксирован — его заказ теперь виден.

@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import type { UpdateVenueInput } from './manage.schema';
 
 // Правка и удаление площадок и схем залов. Схему, по которой создан хотя бы один сеанс,
@@ -35,7 +35,20 @@ const deleteSeatMaps = async (tx: Prisma.TransactionClient, seatMapIds: number[]
     await tx.ticketSeatMap.deleteMany({ where: { id: { in: seatMapIds } } });
 };
 
-export const deleteSeatMap = (prisma: PrismaClient, seatMapId: number): Promise<VenueManageResult> => prisma.$transaction(async (tx) => {
+// Сеанс могли создать между проверкой и удалением: MySQL отклонит удаление по внешнему ключу,
+// и для вызывающего это тот же отказ «используется».
+const FOREIGN_KEY_VIOLATION = 'P2003';
+
+const runDeletion = async (prisma: PrismaClient, work: (tx: Prisma.TransactionClient) => Promise<VenueManageResult>): Promise<VenueManageResult> => {
+    try {
+        return await prisma.$transaction(work);
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === FOREIGN_KEY_VIOLATION) return rejected('IN_USE');
+        throw error;
+    }
+};
+
+export const deleteSeatMap = (prisma: PrismaClient, seatMapId: number): Promise<VenueManageResult> => runDeletion(prisma, async (tx) => {
     const seatMap = await tx.ticketSeatMap.findUnique({ where: { id: seatMapId }, select: { id: true } });
     if (!seatMap) return rejected('NOT_FOUND');
     if (await countSessions(tx, [seatMapId]) > 0) return rejected('IN_USE');
@@ -43,7 +56,7 @@ export const deleteSeatMap = (prisma: PrismaClient, seatMapId: number): Promise<
     return OK;
 });
 
-export const deleteVenue = (prisma: PrismaClient, venueId: number): Promise<VenueManageResult> => prisma.$transaction(async (tx) => {
+export const deleteVenue = (prisma: PrismaClient, venueId: number): Promise<VenueManageResult> => runDeletion(prisma, async (tx) => {
     const venue = await tx.ticketVenue.findUnique({ where: { id: venueId }, select: { seatMaps: { select: { id: true } } } });
     if (!venue) return rejected('NOT_FOUND');
     const seatMapIds = venue.seatMaps.map((seatMap) => seatMap.id);

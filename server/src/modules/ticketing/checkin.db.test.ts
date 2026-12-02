@@ -70,10 +70,13 @@ test('a short code is looked up as typed by hand, anything else as a QR token', 
 });
 
 test('a refusal names its reason', () => {
+    const ticket = (overrides: object) => ({ sessionId: 1, status: 'VALID', orderStatus: 'PAID', ...overrides });
     assert.equal(classifyRefusal(null, 1), 'NOT_FOUND');
-    assert.equal(classifyRefusal({ sessionId: 2, status: 'VALID' }, 1), 'WRONG_SESSION');
-    assert.equal(classifyRefusal({ sessionId: 1, status: 'VOID' }, 1), 'VOID');
-    assert.equal(classifyRefusal({ sessionId: 1, status: 'USED' }, 1), 'ALREADY_USED');
+    assert.equal(classifyRefusal(ticket({ sessionId: 2 }), 1), 'WRONG_SESSION');
+    assert.equal(classifyRefusal(ticket({ status: 'VOID' }), 1), 'VOID');
+    assert.equal(classifyRefusal(ticket({ status: 'USED' }), 1), 'ALREADY_USED');
+    assert.equal(classifyRefusal(ticket({ orderStatus: 'NEEDS_REVIEW' }), 1), 'VOID');
+    assert.equal(classifyRefusal(ticket({ status: 'USED', orderStatus: 'REFUNDED' }), 1), 'VOID');
 });
 
 test('a valid ticket is admitted once and shows the seat and buyer', { skip }, async () => {
@@ -156,4 +159,22 @@ test('stats are empty for a session without tickets, missing for an unknown one;
     await scan(sessionId, 'v1.nothing');
     assert.deepEqual(await deleteSession(prisma, sessionId), { kind: 'ok' });
     assert.equal(await prisma.ticketCheckInAttempt.count({ where: { sessionId } }), 0);
+});
+
+test('a ticket of an order that is no longer paid is refused at the door', { skip }, async () => {
+    const { sessionId, seatIds } = await createSessionWithSeats();
+    const { orderNumber, tokens } = await buyTickets(sessionId, [seatIds[0]]);
+    await prisma.ticketOrder.update({ where: { number: orderNumber }, data: { status: 'NEEDS_REVIEW', reviewReason: 'CHARGEBACK' } });
+
+    const outcome = await scan(sessionId, tokens[0]);
+
+    assert.equal(outcome.result, 'VOID');
+    assert.equal((await prisma.ticket.findFirstOrThrow({ where: { sessionId } })).status, 'VALID');
+    assert.equal(await prisma.ticketCheckInAttempt.count({ where: { sessionId, result: 'VOID' } }), 1);
+});
+
+test('a scan for a session that does not exist is an error, not a logged refusal', { skip }, async () => {
+    const before = await prisma.ticketCheckInAttempt.count();
+    assert.deepEqual(await scan(999_999_999, 'v1.anything-at-all'), { result: 'SESSION_NOT_FOUND', ticket: null });
+    assert.equal(await prisma.ticketCheckInAttempt.count(), before);
 });

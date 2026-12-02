@@ -29,7 +29,7 @@ const ticketViewSelect = {
             rowLabel: true,
             seatLabel: true,
             categoryName: true,
-            order: { select: { number: true, buyerName: true } },
+            order: { select: { number: true, buyerName: true, status: true } },
         },
     },
 } as const satisfies Prisma.TicketSelect;
@@ -45,7 +45,10 @@ export interface CheckInTicket {
     buyerName: string;
 }
 
-export interface CheckInOutcome {
+// SESSION_NOT_FOUND — сеанса нет вовсе: это ошибка запроса, а не итог сканирования, в журнал не пишется.
+export type CheckInOutcome = TicketScanOutcome | { result: 'SESSION_NOT_FOUND'; ticket: null };
+
+export interface TicketScanOutcome {
     result: TicketCheckInResult;
     // Пуст, когда код не опознан или билет от другого сеанса: чужие данные сканеру не показываются.
     ticket: CheckInTicket | null;
@@ -74,60 +77,74 @@ const toCheckInTicket = (ticket: TicketView): CheckInTicket => ({
     buyerName: ticket.orderItem.order.buyerName,
 });
 
+export interface RefusedTicket {
+    sessionId: number;
+    status: string;
+    orderStatus: string;
+}
+
 // Почему проход не отмечен: решается по билету, каким он оказался после неудачного UPDATE.
-export const classifyRefusal = (ticket: Pick<TicketView, 'sessionId' | 'status'> | null, sessionId: number): TicketCheckInResult => {
+// Билет заказа, который больше не оплачен (возврат, chargeback, ручная проверка), недействителен,
+// даже если сам ещё не аннулирован.
+export const classifyRefusal = (ticket: RefusedTicket | null, sessionId: number): TicketCheckInResult => {
     if (!ticket) return 'NOT_FOUND';
     if (ticket.sessionId !== sessionId) return 'WRONG_SESSION';
-    return ticket.status === 'VOID' ? 'VOID' : 'ALREADY_USED';
+    if (ticket.status === 'VOID' || ticket.orderStatus !== 'PAID') return 'VOID';
+    return 'ALREADY_USED';
 };
 
 const currentTime = (deps: CheckInDeps) => (deps.now ? deps.now() : new Date());
 
-const findTicket = (prisma: PrismaClient, lookup: Prisma.TicketWhereInput) => (
-    prisma.ticket.findFirst({ where: lookup, select: ticketViewSelect })
-);
+type Tx = Prisma.TransactionClient;
 
-const recordAttempt = (prisma: PrismaClient, input: CheckInInput, outcome: CheckInOutcome, ticketId: number | null) => (
-    prisma.ticketCheckInAttempt.create({
-        data: { sessionId: input.sessionId, ticketId, result: outcome.result, scannedById: input.actorId },
-    })
-);
+const findTicket = (tx: Tx, lookup: Prisma.TicketWhereInput) => tx.ticket.findFirst({ where: lookup, select: ticketViewSelect });
 
 // Билет другого сеанса опознан, но его данные не раскрываются: сканер видит только отказ.
-const toOutcome = (ticket: TicketView | null, sessionId: number, admitted: boolean): CheckInOutcome => {
-    const result = admitted ? 'OK' : classifyRefusal(ticket, sessionId);
+const toOutcome = (ticket: TicketView | null, sessionId: number, admitted: boolean): TicketScanOutcome => {
+    const refused = ticket && { sessionId: ticket.sessionId, status: ticket.status, orderStatus: ticket.orderItem.order.status };
+    const result = admitted ? 'OK' : classifyRefusal(refused, sessionId);
     const visible = ticket && result !== 'WRONG_SESSION' && result !== 'NOT_FOUND';
     return { result, ticket: visible ? toCheckInTicket(ticket) : null };
 };
 
-export const checkInTicket = async (deps: CheckInDeps, input: CheckInInput): Promise<CheckInOutcome> => {
-    const { prisma } = deps;
+// Отметка прохода, чтение билета и запись в журнал — одна транзакция: либо проход отмечен и
+// записан, либо не произошло ничего. Проходит только билет оплаченного заказа.
+const admitInTransaction = async (tx: Tx, input: CheckInInput, now: Date): Promise<CheckInOutcome> => {
+    const session = await tx.ticketSession.findUnique({ where: { id: input.sessionId }, select: { id: true } });
+    if (!session) return { result: 'SESSION_NOT_FOUND', ticket: null };
+
     const lookup = toTicketLookup(input.code);
-    const admitted = await prisma.ticket.updateMany({
-        where: { ...lookup, sessionId: input.sessionId, status: 'VALID' },
-        data: { status: 'USED', usedAt: currentTime(deps), usedById: input.actorId },
+    const admitted = await tx.ticket.updateMany({
+        where: { ...lookup, sessionId: input.sessionId, status: 'VALID', orderItem: { order: { status: 'PAID' } } },
+        data: { status: 'USED', usedAt: now, usedById: input.actorId },
     });
-    const ticket = await findTicket(prisma, lookup);
+    const ticket = await findTicket(tx, lookup);
     const outcome = toOutcome(ticket, input.sessionId, admitted.count === 1);
-    await recordAttempt(prisma, input, outcome, ticket?.id ?? null);
+    await tx.ticketCheckInAttempt.create({
+        data: { sessionId: input.sessionId, ticketId: ticket?.id ?? null, result: outcome.result, scannedById: input.actorId },
+    });
     return outcome;
 };
+
+export const checkInTicket = (deps: CheckInDeps, input: CheckInInput): Promise<CheckInOutcome> => (
+    deps.prisma.$transaction((tx) => admitInTransaction(tx, input, currentTime(deps)))
+);
 
 export interface UndoCheckInInput {
     ticketId: number;
     actorId: number;
 }
 
-// Отмена прохода (ошибочное сканирование): только USED -> VALID, с записью в аудит.
-export const undoCheckIn = async (deps: CheckInDeps, input: UndoCheckInInput): Promise<boolean> => {
-    const { prisma } = deps;
-    const before = await prisma.ticket.findUnique({ where: { id: input.ticketId }, select: { usedAt: true, usedById: true } });
-    const undone = await prisma.ticket.updateMany({
+// Отмена прохода (ошибочное сканирование): только USED -> VALID. Смена статуса и запись в аудит —
+// одна транзакция: отмены без записи не бывает.
+export const undoCheckIn = (deps: CheckInDeps, input: UndoCheckInInput): Promise<boolean> => deps.prisma.$transaction(async (tx) => {
+    const before = await tx.ticket.findUnique({ where: { id: input.ticketId }, select: { usedAt: true, usedById: true } });
+    const undone = await tx.ticket.updateMany({
         where: { id: input.ticketId, status: 'USED' },
         data: { status: 'VALID', usedAt: null, usedById: null },
     });
     if (undone.count !== 1) return false;
-    await prisma.ticketAuditLog.create({
+    await tx.ticketAuditLog.create({
         data: {
             entityType: 'ticket', entityId: input.ticketId, action: 'CHECK_IN_UNDONE', actorId: input.actorId,
             oldValues: { status: 'USED', usedAt: before?.usedAt?.toISOString() ?? null, usedById: before?.usedById ?? null },
@@ -135,7 +152,7 @@ export const undoCheckIn = async (deps: CheckInDeps, input: UndoCheckInInput): P
         },
     });
     return true;
-};
+});
 
 export interface CheckInStats {
     // Действующие билеты сеанса: уже прошедшие и ещё ожидаемые. Аннулированные не считаются.

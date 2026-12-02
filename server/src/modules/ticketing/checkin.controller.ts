@@ -23,7 +23,9 @@ export const scanTicketController = async (req: Request, res: Response) => {
     if (!parsed.success || !actorId) return res.status(400).json({ message: 'Invalid request' });
 
     const { sessionId, code } = parsed.data as ScanBody;
-    return res.json(await checkInTicket({ prisma }, { sessionId, code, actorId }));
+    const outcome = await checkInTicket({ prisma }, { sessionId, code, actorId });
+    if (outcome.result === 'SESSION_NOT_FOUND') return res.status(404).json({ message: 'Session not found' });
+    return res.json(outcome);
 };
 
 export const undoCheckInController = async (req: Request, res: Response) => {

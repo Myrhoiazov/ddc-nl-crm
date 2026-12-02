@@ -28,6 +28,12 @@ const isForeignKeyViolation = (error: unknown): boolean => (
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === FOREIGN_KEY_VIOLATION
 );
 
+const RECORD_NOT_FOUND = 'P2025';
+
+const isRecordNotFound = (error: unknown): boolean => (
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === RECORD_NOT_FOUND
+);
+
 export const updateEvent = async (prisma: PrismaClient, eventId: number, input: UpdateEventInput): Promise<ManageResult> => {
     const data: Prisma.TicketEventUpdateManyMutationInput = {};
     if (input.title !== undefined) data.title = input.title;
@@ -150,6 +156,14 @@ export const updateSession = async (prisma: PrismaClient, sessionId: number, inp
     const session = await prisma.ticketSession.findUnique({ where: { id: sessionId }, select: sessionForUpdateSelect });
     const refusal = checkSessionUpdate(session, input);
     if (refusal || !session) return rejected(refusal ?? 'NOT_FOUND');
-    await prisma.ticketSession.update({ where: { id: sessionId }, data: buildSessionData(session, input) });
+    // Цены пишутся условно: сеанс могли опубликовать между проверкой и записью, а у сеанса
+    // в продаже цены уже скопированы в места.
+    const where = input.prices ? { id: sessionId, status: TicketSessionStatus.DRAFT } : { id: sessionId };
+    try {
+        await prisma.ticketSession.update({ where, data: buildSessionData(session, input) });
+    } catch (error) {
+        if (isRecordNotFound(error)) return rejected(input.prices ? 'PRICES_LOCKED' : 'NOT_FOUND');
+        throw error;
+    }
     return OK;
 };

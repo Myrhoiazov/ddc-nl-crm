@@ -229,3 +229,31 @@ test('paid orders come first, then newest first', () => {
         ['PAID', 3], ['PAID', 1], ['NEEDS_REVIEW', 2], ['PENDING_PAYMENT', 4], ['EXPIRED', 5],
     ]);
 });
+
+test('hiding an event stops checkout from a hold taken before, but an existing order still answers', { skip }, async () => {
+    const { eventId, sessionId, seatIds } = await createOnSaleSession();
+    const orderDeps = { prisma, tokenSecret: TOKEN_SECRET };
+    const buyer = { name: 'Anna de Vries', email: 'anna@example.com', locale: 'nl' as const };
+    const early = await holdSeat(sessionId, seatIds[0]);
+    const late = await holdSeat(sessionId, seatIds[1]);
+    const earlyToken = early.kind === 'held' ? early.holdToken : '';
+    assert.equal((await createOrder(orderDeps, { holdToken: earlyToken, buyer })).kind, 'created');
+
+    await setEventHidden(prisma, eventId, true);
+
+    const afterHiding = await createOrder(orderDeps, { holdToken: late.kind === 'held' ? late.holdToken : '', buyer });
+    assert.deepEqual(afterHiding, { kind: 'rejected', reason: 'SALES_CLOSED' });
+    assert.equal((await createOrder(orderDeps, { holdToken: earlyToken, buyer })).kind, 'existing');
+    assert.equal(await prisma.ticketOrder.count({ where: { sessionId } }), 1);
+});
+
+test('prices sent for a session that was published meanwhile are refused and nothing changes', { skip }, async () => {
+    const { sessionId, categoryId } = await createDraftSession();
+    assert.equal((await publishSession(prisma, sessionId)).kind, 'published');
+
+    const result = await updateSession(prisma, sessionId, { maxSeatsPerOrder: 3, prices: [{ categoryId, priceCents: 9900 }] });
+
+    assert.deepEqual(result, { kind: 'rejected', reason: 'PRICES_LOCKED' });
+    const session = await prisma.ticketSession.findUniqueOrThrow({ where: { id: sessionId }, include: { prices: true } });
+    assert.deepEqual([session.maxSeatsPerOrder === 3, session.prices.map((price) => price.priceCents)], [false, [2500]]);
+});
