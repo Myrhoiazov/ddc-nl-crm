@@ -44,8 +44,15 @@ test('rejects a slug the server would not accept', () => {
 
 test('an explicit theme wins over the system preference', () => {
     expect(readStorefrontParams('?theme=neon').theme).toBe('auto');
-    expect(isDarkTheme('auto', true)).toBe(true);
-    expect(isDarkTheme('auto', false)).toBe(false);
-    expect(isDarkTheme('light', true)).toBe(false);
-    expect(isDarkTheme('dark', false)).toBe(true);
+    const standalone = (systemPrefersDark: boolean) => ({ systemPrefersDark, framed: false });
+    expect(isDarkTheme('auto', standalone(true))).toBe(true);
+    expect(isDarkTheme('auto', standalone(false))).toBe(false);
+    expect(isDarkTheme('light', standalone(true))).toBe(false);
+    expect(isDarkTheme('dark', standalone(false))).toBe(true);
+});
+
+test('inside a site frame the device theme is ignored unless the site asks for dark', () => {
+    const framed = { systemPrefersDark: true, framed: true };
+    expect(isDarkTheme('auto', framed)).toBe(false);
+    expect(isDarkTheme('dark', framed)).toBe(true);
 });

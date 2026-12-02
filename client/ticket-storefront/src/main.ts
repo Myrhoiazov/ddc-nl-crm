@@ -68,8 +68,8 @@ const createContext = (params: StorefrontParams, screenScope: DisposableScope): 
 const applyDocumentSettings = (params: StorefrontParams, context: ScreenContext) => {
     document.documentElement.lang = params.locale;
     document.title = context.messages.documentTitle;
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.classList.toggle(DARK_THEME_CLASS, isDarkTheme(params.theme, prefersDark));
+    const hints = { systemPrefersDark: window.matchMedia('(prefers-color-scheme: dark)').matches, framed: window.parent !== window };
+    document.documentElement.classList.toggle(DARK_THEME_CLASS, isDarkTheme(params.theme, hints));
 };
 
 // Токен заказа: из фрагмента адреса или из first-party хранилища. На странице верхнего уровня

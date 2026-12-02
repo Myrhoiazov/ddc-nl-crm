@@ -9,12 +9,13 @@
 ```html
 <iframe data-ddc-tickets
         src="https://<хост CRM>/tickets/?event=<slug>&lang=<nl|en|ru|uk>"
-        title="Tickets" style="width:100%;min-height:600px;border:0"></iframe>
+        title="Tickets" style="width:100%;min-height:320px;border:0"></iframe>
 <script src="https://<хост CRM>/tickets/embed.js" async></script>
 ```
 
 - `event` — slug события из CRM, `lang` — язык страницы сайта; неизвестный язык даёт `nl`.
-- Необязательный `theme=light|dark`; без него витрина следует системной теме устройства.
+- Необязательный `theme=light|dark`. Во фрейме витрина по умолчанию светлая: системная тема
+  устройства учитывается только на странице, открытой отдельно.
 - Атрибут `data-ddc-tickets` обязателен: по нему `embed.js` находит фрейм.
 - Запасной путь без скрипта и без фрейма — прямая ссылка на тот же адрес.
 

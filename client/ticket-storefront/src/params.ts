@@ -56,8 +56,16 @@ export const readStorefrontParams = (search: string, fallbackLocale: string | nu
     };
 };
 
-export const isDarkTheme = (theme: Theme, systemPrefersDark: boolean): boolean => (
-    theme === 'dark' || (theme === 'auto' && systemPrefersDark)
+export interface ThemeHints {
+    systemPrefersDark: boolean;
+    // Витрина встроена в страницу сайта.
+    framed: boolean;
+}
+
+// Во фрейме витрина — часть чужой страницы: её тему задаёт сайт параметром theme, а системная
+// тема устройства не учитывается, иначе на светлом сайте появился бы тёмный блок.
+export const isDarkTheme = (theme: Theme, { systemPrefersDark, framed }: ThemeHints): boolean => (
+    theme === 'dark' || (theme === 'auto' && systemPrefersDark && !framed)
 );
 
 // Ссылка на экран витрины: язык и тема переходят вместе с покупателем.

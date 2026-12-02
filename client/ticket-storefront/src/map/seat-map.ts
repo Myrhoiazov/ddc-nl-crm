@@ -9,6 +9,7 @@ import type { CanvasSize, View } from './viewport';
 const DEFAULT_SEAT_SIZE = 28;
 const CANVAS_PADDING = 40;
 const COLOR_SLOTS = 8;
+const MAX_MAP_HEIGHT_REM = 34;
 
 export interface MapGeometry extends CanvasSize {
     seatSize: number;
@@ -73,9 +74,10 @@ export const createSeatMap = ({ session, geometry, mapLabel, labelFor }: SeatMap
         ...nodes.values(),
     );
     // Ширина ограничена так, чтобы карта не была выше 70% экрана и сохраняла пропорции схемы:
-    // от этого зависит линейный пересчёт координат экрана в координаты зала.
+    // от этого зависит линейный пересчёт координат экрана в координаты зала. Предел в rem нужен
+    // во фрейме сайта: там высота «экрана» — это высота самого фрейма, и доля от неё ничего не ограничивает.
     element.style.aspectRatio = `${geometry.width} / ${geometry.height}`;
-    element.style.width = `min(100%, calc(70vh * ${geometry.width / geometry.height}))`;
+    element.style.width = `min(100%, calc(min(70vh, ${MAX_MAP_HEIGHT_REM}rem) * ${geometry.width / geometry.height}))`;
     let tabStop = session.seats[0]?.id;
     nodes.get(tabStop)?.setAttribute('tabindex', '0');
 
