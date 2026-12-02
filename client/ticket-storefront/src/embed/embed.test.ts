@@ -26,7 +26,7 @@ test('frame messages are validated before use', () => {
 const createFrameWindow = () => {
     const target = new EventTarget();
     const parent = { postMessage: jest.fn() };
-    const frameWindow = Object.assign(target, { parent }) as unknown as Window;
+    const frameWindow = Object.assign(target, { parent });
     const receive = (data: unknown, origin: string, source: unknown = parent) => {
         const event = new MessageEvent('message', { data, origin });
         Object.defineProperty(event, 'source', { value: source });
@@ -44,7 +44,7 @@ const withResizeObserver = () => {
 const configWith = (embedOrigins: string[]) => mockFetch(200, { embedOrigins });
 
 afterEach(() => {
-    document.documentElement.classList.remove('embedded');
+    document.documentElement.classList.remove('embedded', 'framed');
     jest.restoreAllMocks();
 });
 
@@ -83,6 +83,7 @@ test('a site outside the list, a foreign window and a non-hello message get no a
 
     expect(parent.postMessage).not.toHaveBeenCalled();
     expect(document.documentElement.classList.contains('embedded')).toBe(false);
+    expect(document.documentElement.classList.contains('framed')).toBe(true);
 });
 
 test('without a readable config nobody is trusted', async () => {
@@ -98,8 +99,10 @@ test('without a readable config nobody is trusted', async () => {
 });
 
 const loadHostScript = () => {
-    document.body.innerHTML = `<iframe data-ddc-tickets src="${STOREFRONT}/tickets/?event=gala"></iframe>`;
-    const frame = document.querySelector('iframe') as HTMLIFrameElement;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('data-ddc-tickets', '');
+    frame.src = `${STOREFRONT}/tickets/?event=gala`;
+    document.body.replaceChildren(frame);
     jest.isolateModules(() => { jest.requireActual('./host'); });
     const receive = (data: unknown, origin: string, source: unknown = frame.contentWindow) => {
         const event = new MessageEvent('message', { data, origin });

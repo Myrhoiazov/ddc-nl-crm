@@ -7,7 +7,9 @@ import path from 'path';
 type Env = Record<string, string | undefined>;
 
 const SELF_ONLY = "'self'";
-const SOURCE_PATTERN = /^(?:'self'|'none'|https:\/\/[a-z0-9.*-]+(?::\d{1,5})?|http:\/\/localhost(?::\d{1,5})?)$/;
+// http допустим только для локальной разработки: localhost и домены-заглушки .loc/.test/.local.
+const LOCAL_HOST = '(?:localhost|[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:loc|test|local|localhost))';
+const SOURCE_PATTERN = new RegExp(`^(?:'self'|'none'|https://[a-z0-9.*-]+(?::\\d{1,5})?|http://${LOCAL_HOST}(?::\\d{1,5})?)$`);
 
 // Значение попадает в HTTP-заголовок: принимается только список корректных источников CSP.
 export const readFrameAncestors = (env: Env = process.env): string => {

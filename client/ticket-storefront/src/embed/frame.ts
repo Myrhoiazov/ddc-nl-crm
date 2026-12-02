@@ -6,6 +6,8 @@ import { HEIGHT, isAllowedOrigin, isHello, SCROLL, type FrameMessage } from './p
 // и только после того, как сам поздоровался.
 
 const EMBEDDED_CLASS = 'embedded';
+// Во фрейме поля задаёт страница сайта: собственные поля витрины дали бы двойной отступ.
+const FRAMED_CLASS = 'framed';
 
 export interface EmbedLink {
     // Экран сменился: сайту стоит показать верх фрейма.
@@ -31,13 +33,21 @@ const observeHeight = (host: HostLink) => {
     report();
 };
 
-export const connectToHost = (frameWindow: Window = window): EmbedLink => {
-    if (frameWindow.parent === frameWindow) return NO_EMBED;
+// Всё, что витрине нужно от собственного окна: родитель и входящие сообщения.
+export interface FrameWindow {
+    parent: { postMessage(message: unknown, targetOrigin: string): void };
+    addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+}
+
+export const connectToHost = (frameWindow: FrameWindow = window): EmbedLink => {
+    const parent: unknown = frameWindow.parent;
+    if (parent === frameWindow) return NO_EMBED;
+    document.documentElement.classList.add(FRAMED_CLASS);
     let host: HostLink | null = null;
     const allowedOrigins = fetchConfig().then((config) => config.embedOrigins).catch(() => [] as string[]);
 
     frameWindow.addEventListener('message', (event) => {
-        if (host || event.source !== frameWindow.parent || !isHello(event.data)) return;
+        if (host || event.source !== parent || !isHello(event.data)) return;
         void allowedOrigins.then((allowed) => {
             if (host || !isAllowedOrigin(event.origin, allowed)) return;
             host = { origin: event.origin, post: (message) => frameWindow.parent.postMessage(message, event.origin) };

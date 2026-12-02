@@ -21,6 +21,9 @@ test('frame ancestors default to the own origin and reject anything that is not 
     );
     assert.equal(readFrameAncestors({ TICKETING_FRAME_ANCESTORS: 'https://site.example; script-src *' }), "'self'");
     assert.equal(readFrameAncestors({ TICKETING_FRAME_ANCESTORS: 'http://site.example' }), "'self'");
+    assert.equal(readFrameAncestors({ TICKETING_FRAME_ANCESTORS: 'http://ddc-nl.loc http://site.test:8080' }), 'http://ddc-nl.loc http://site.test:8080');
+    assert.equal(readFrameAncestors({ TICKETING_FRAME_ANCESTORS: 'http://loc' }), "'self'");
+    assert.equal(readFrameAncestors({ TICKETING_FRAME_ANCESTORS: 'http://evil.example.loc.attacker.com' }), "'self'");
     assert.equal(readFrameAncestors({ TICKETING_FRAME_ANCESTORS: '*' }), "'self'");
 });
 

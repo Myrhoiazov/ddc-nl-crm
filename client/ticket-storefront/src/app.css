@@ -378,3 +378,7 @@ h1:focus { outline: none; }
 
 /* Во фрейме сайта высотой управляет сайт: своей полосы прокрутки у витрины нет. */
 html.embedded, html.embedded body { overflow: hidden; }
+
+/* Во фрейме ширину и поля задаёт страница сайта: витрина занимает её колонку целиком. */
+html.framed body { padding: 0.25rem; }
+html.framed main { width: 100%; }
