@@ -37,6 +37,7 @@ export enum AppRoutes {
     NOTIFICATIONS = 'notifications',
     TICKETING_VENUES = 'ticketing_venues',
     TICKETING_EVENTS = 'ticketing_events',
+    TICKETING_CHECK_IN = 'ticketing_check_in',
     // last
     NOT_FOUND = 'not_found',
 }
@@ -72,5 +73,6 @@ export const RoutePath: Record<AppRoutes, string> = {
     [AppRoutes.NOTIFICATIONS]: '/notifications',
     [AppRoutes.TICKETING_VENUES]: '/ticketing/venues',
     [AppRoutes.TICKETING_EVENTS]: '/ticketing/events',
+    [AppRoutes.TICKETING_CHECK_IN]: '/ticketing/check-in',
     [AppRoutes.NOT_FOUND]: '*',
 };

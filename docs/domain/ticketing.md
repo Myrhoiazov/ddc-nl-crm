@@ -124,6 +124,9 @@ staff resend and check-in are still planned — see `docs/ticketing/IMPLEMENTATI
 - **API** (staff): `POST /admin/check-in/scan {sessionId, code}` (a refusal is a normal `200`
   answer with its result), `POST /admin/check-in/tickets/:id/undo`,
   `GET /admin/check-in/sessions/:id/stats` (`{total, used}`, void tickets excluded).
+- **CRM page**: `client/src/pages/TicketingCheckInPage/` (`/ticketing/check-in`, «Билеты → Вход»):
+  session choice, entrance counter, camera scanner on the browser's `BarcodeDetector`, manual code
+  entry and undo. Where the browser has no QR detector the page works with manual entry only.
 
 ### TicketDelivery
 

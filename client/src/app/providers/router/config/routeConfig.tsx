@@ -28,6 +28,7 @@ import { NotificationsPage } from '@/pages/NotificationsPage';
 import { KnowledgeBasePage } from '@/pages/KnowledgeBasePage';
 import { TicketingVenuesPage } from '@/pages/TicketingVenuesPage';
 import { TicketingEventsPage } from '@/pages/TicketingEventsPage';
+import { TicketingCheckInPage } from '@/pages/TicketingCheckInPage';
 import { AppRoutes, AppRoutesProps, RoutePath } from '@/shared/config/routeConfig/routeConfig';
 
 export const routeConfig: Record<AppRoutes, AppRoutesProps> = {
@@ -194,6 +195,11 @@ export const routeConfig: Record<AppRoutes, AppRoutesProps> = {
     [AppRoutes.TICKETING_EVENTS]: {
         path: RoutePath.ticketing_events,
         element: <TicketingEventsPage />,
+        authOnly: true,
+    },
+    [AppRoutes.TICKETING_CHECK_IN]: {
+        path: RoutePath.ticketing_check_in,
+        element: <TicketingCheckInPage />,
         authOnly: true,
     },
     [AppRoutes.NOT_FOUND]: {
