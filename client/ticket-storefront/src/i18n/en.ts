@@ -47,4 +47,13 @@ export const en: Messages = {
     rowHeading: 'Row {row}',
     rowHeadingWithSection: '{section}, row {row}',
     mapKeyboardHint: 'Keyboard: arrow keys to move, Enter or Space to choose.',
+    continueButton: 'Continue',
+    holdInProgress: 'Reserving your seats…',
+    holdFailed: 'The seats could not be reserved. Please try again.',
+    holdExpired: 'The reservation has expired. Please choose your seats again.',
+    cartHeading: 'Your seats',
+    cartTimer: 'Reserved for you for',
+    cartCancel: 'Cancel and choose other seats',
+    timerMinutesLeft: { one: '{count} minute left to complete the order.', other: '{count} minutes left to complete the order.' },
+    timerSecondsLeft: '{count} seconds left to complete the order.',
 };

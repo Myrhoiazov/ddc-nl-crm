@@ -48,6 +48,15 @@ export const nl = {
     rowHeading: 'Rij {row}',
     rowHeadingWithSection: '{section}, rij {row}',
     mapKeyboardHint: 'Toetsenbord: pijltjes om te bewegen, Enter of spatie om te kiezen.',
+    continueButton: 'Verder',
+    holdInProgress: 'Plaatsen worden gereserveerd…',
+    holdFailed: 'Reserveren is niet gelukt. Probeer het opnieuw.',
+    holdExpired: 'De reservering is verlopen. Kies je plaatsen opnieuw.',
+    cartHeading: 'Jouw plaatsen',
+    cartTimer: 'Gereserveerd voor jou, nog',
+    cartCancel: 'Annuleren en andere plaatsen kiezen',
+    timerMinutesLeft: { one: 'Nog {count} minuut om de bestelling af te ronden.', other: 'Nog {count} minuten om de bestelling af te ronden.' } as PluralForms,
+    timerSecondsLeft: 'Nog {count} seconden om de bestelling af te ronden.',
 };
 
 export type Messages = typeof nl;

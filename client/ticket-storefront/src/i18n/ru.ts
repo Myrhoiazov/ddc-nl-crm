@@ -54,4 +54,18 @@ export const ru: Messages = {
     rowHeading: 'Ряд {row}',
     rowHeadingWithSection: '{section}, ряд {row}',
     mapKeyboardHint: 'Клавиатура: стрелки — перемещение, Enter или пробел — выбор.',
+    continueButton: 'Продолжить',
+    holdInProgress: 'Бронируем места…',
+    holdFailed: 'Не удалось забронировать места. Попробуйте ещё раз.',
+    holdExpired: 'Время брони истекло. Выберите места заново.',
+    cartHeading: 'Ваши места',
+    cartTimer: 'Места за вами ещё',
+    cartCancel: 'Отменить и выбрать другие места',
+    timerMinutesLeft: {
+        one: 'Осталась {count} минута, чтобы оформить заказ.',
+        few: 'Осталось {count} минуты, чтобы оформить заказ.',
+        many: 'Осталось {count} минут, чтобы оформить заказ.',
+        other: 'Осталось {count} минуты, чтобы оформить заказ.',
+    },
+    timerSecondsLeft: 'Осталось {count} секунд, чтобы оформить заказ.',
 };

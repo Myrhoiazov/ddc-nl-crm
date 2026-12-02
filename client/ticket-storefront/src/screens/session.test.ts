@@ -217,3 +217,80 @@ test('a shown screen reports itself so focus can move to its heading', () => {
     expect(context.onShown).toHaveBeenCalledWith(container);
     context.scope.dispose();
 });
+
+const continueButton = (container: HTMLElement) => container.querySelector<HTMLButtonElement>('.selection .button--primary');
+
+const holdBodies = (fetchMock: jest.Mock) => fetchMock.mock.calls
+    .filter(([url]) => String(url).endsWith('/holds'))
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+
+const flush = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+test('Continue holds every chosen seat and opens the cart with a hold reference', async () => {
+    const { container, context } = open();
+    expect(continueButton(container)).toBeNull();
+    clickSeat(container, 1);
+    clickSeat(container, 3);
+    const fetchMock = mockFetch(201, { holdToken: 't'.repeat(32), expiresAt: '2027-03-01T10:10:00.000Z', seatIds: [1, 3] });
+
+    continueButton(container)?.click();
+    expect(continueButton(container)?.disabled).toBe(true);
+    await flush();
+
+    const [body] = holdBodies(fetchMock);
+    expect(body.seatIds).toEqual([1, 3]);
+    expect(body.requestKey).toMatch(/^[A-Za-z0-9_-]{22,128}$/);
+    expect(context.navigate).toHaveBeenCalledWith(`?event=spring-gala&session=7&step=cart#hold=${body.requestKey}&seats=1.3`);
+    context.scope.dispose();
+});
+
+test('seats taken meanwhile are named, removed from the selection and nothing is held', async () => {
+    const { container, context } = open();
+    clickSeat(container, 1);
+    clickSeat(container, 3);
+    mockFetch(409, { message: 'Seats are not available', unavailableSeatIds: [3] });
+
+    continueButton(container)?.click();
+    await flush();
+
+    expect(context.navigate).not.toHaveBeenCalled();
+    expect(container.querySelector('.notice')?.textContent).toBe('No longer available and removed from your selection: Row 1, seat 3.');
+    expect(seat(container, 3)?.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('.selection__total')?.textContent).toContain('1 seat selected');
+    expect(continueButton(container)?.disabled).toBe(false);
+    context.scope.dispose();
+});
+
+test('a retry after a network failure repeats the same request key', async () => {
+    const { container, context } = open();
+    clickSeat(container, 1);
+    const failing = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    Object.defineProperty(globalThis, 'fetch', { value: failing, writable: true, configurable: true });
+
+    continueButton(container)?.click();
+    await flush();
+    expect(container.querySelector('.notice')?.textContent).toBe('The seats could not be reserved. Please try again.');
+
+    continueButton(container)?.click();
+    await flush();
+    const keys = holdBodies(failing).map((body) => body.requestKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+
+    clickSeat(container, 2);
+    continueButton(container)?.click();
+    await flush();
+    expect(holdBodies(failing)[2].requestKey).not.toBe(keys[0]);
+    context.scope.dispose();
+});
+
+test('the plan shows the explanation handed over by the previous screen', () => {
+    const container = document.createElement('main');
+    const context = createTestContext('en');
+    context.takeNotice.mockReturnValue('The reservation has expired. Please choose your seats again.');
+
+    showSession(container, context, testSession());
+
+    expect(container.querySelector('.notice')?.textContent).toBe('The reservation has expired. Please choose your seats again.');
+    context.scope.dispose();
+});

@@ -54,4 +54,18 @@ export const uk: Messages = {
     rowHeading: 'Ряд {row}',
     rowHeadingWithSection: '{section}, ряд {row}',
     mapKeyboardHint: 'Клавіатура: стрілки — переміщення, Enter або пробіл — вибір.',
+    continueButton: 'Продовжити',
+    holdInProgress: 'Бронюємо місця…',
+    holdFailed: 'Не вдалося забронювати місця. Спробуйте ще раз.',
+    holdExpired: 'Час броні минув. Оберіть місця знову.',
+    cartHeading: 'Ваші місця',
+    cartTimer: 'Місця за вами ще',
+    cartCancel: 'Скасувати й обрати інші місця',
+    timerMinutesLeft: {
+        one: 'Залишилась {count} хвилина, щоб оформити замовлення.',
+        few: 'Залишилось {count} хвилини, щоб оформити замовлення.',
+        many: 'Залишилось {count} хвилин, щоб оформити замовлення.',
+        other: 'Залишилось {count} хвилини, щоб оформити замовлення.',
+    },
+    timerSecondsLeft: 'Залишилось {count} секунд, щоб оформити замовлення.',
 };

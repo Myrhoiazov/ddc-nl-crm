@@ -60,3 +60,11 @@ export interface PublicSession {
     categories: PublicCategory[];
     seats: PublicSeat[];
 }
+
+export interface SeatHold {
+    holdToken: string;
+    expiresAt: string;
+    seatIds: number[];
+    // Насколько часы сервера впереди часов устройства.
+    clockOffsetMs: number;
+}

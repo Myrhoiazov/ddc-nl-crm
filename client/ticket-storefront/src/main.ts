@@ -1,7 +1,9 @@
 import { ApiError } from './api';
-import { createScope, type DisposableScope, type ScreenContext } from './context';
+import { createScope, type DisposableScope, type NavigateOptions, type ScreenContext } from './context';
 import { messagesFor } from './i18n';
+import { formatHoldRef, parseHoldRef } from './cart/hold-ref';
 import { buildStorefrontQuery, isDarkTheme, readStorefrontParams, type StorefrontParams } from './params';
+import { renderCartScreen } from './screens/cart';
 import { renderEventScreen } from './screens/event';
 import { renderSessionScreen } from './screens/session';
 import { describeFailure, renderFailure } from './screens/state';
@@ -24,8 +26,18 @@ const focusHeading = (container: HTMLElement) => {
     heading.focus();
 };
 
-const navigate = (url: string) => {
-    window.history.pushState(null, '', url);
+let pendingNotice: string | null = null;
+
+const takeNotice = (): string | null => {
+    const notice = pendingNotice;
+    pendingNotice = null;
+    return notice;
+};
+
+const navigate = (url: string, options: NavigateOptions = {}) => {
+    if (options.replace) window.history.replaceState(null, '', url);
+    else window.history.pushState(null, '', url);
+    pendingNotice = options.notice ?? null;
     focusNextScreen = true;
     showCurrentScreen();
     window.scrollTo(0, 0);
@@ -37,8 +49,10 @@ const createContext = (params: StorefrontParams, screenScope: DisposableScope): 
     links: {
         event: () => buildStorefrontQuery(params, null),
         session: (sessionId) => buildStorefrontQuery(params, sessionId),
+        cart: (sessionId, hold) => `${buildStorefrontQuery(params, sessionId, 'cart')}${formatHoldRef(hold)}`,
     },
     navigate,
+    takeNotice,
     onShown: focusHeading,
     scope: screenScope,
 });
@@ -58,7 +72,9 @@ function showCurrentScreen() {
     const context = createContext(params, scope);
     applyDocumentSettings(params, context);
 
-    if (params.sessionId !== null) {
+    if (params.sessionId !== null && params.step === 'cart') {
+        void renderCartScreen(app, context, { sessionId: params.sessionId, holdRef: parseHoldRef(window.location.hash) });
+    } else if (params.sessionId !== null) {
         void renderSessionScreen(app, context, params.sessionId);
     } else if (params.eventSlug) {
         void renderEventScreen(app, context, params.eventSlug);

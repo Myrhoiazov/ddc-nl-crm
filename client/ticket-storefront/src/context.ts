@@ -1,10 +1,19 @@
 import type { Messages } from './i18n';
+import type { HoldRef } from './cart/hold-ref';
 import type { Locale } from './types';
 
 // Адреса экранов витрины: язык и тема сохраняются при переходах.
 export interface StorefrontLinks {
     event(): string;
     session(sessionId: number): string;
+    cart(sessionId: number, hold: HoldRef): string;
+}
+
+export interface NavigateOptions {
+    // Объяснение, которое следующий экран покажет покупателю (например, «бронь истекла»).
+    notice?: string;
+    // Заменить запись истории: «назад» не должен возвращать на экран, которого больше нет.
+    replace?: boolean;
 }
 
 // Жизнь одного показа экрана. После перехода экран не должен трогать страницу и держать таймеры.
@@ -18,7 +27,8 @@ export interface ScreenContext {
     locale: Locale;
     messages: Messages;
     links: StorefrontLinks;
-    navigate(url: string): void;
+    navigate(url: string, options?: NavigateOptions): void;
+    takeNotice(): string | null;
     // Экран сообщает, что его содержимое на странице: после перехода фокус уходит на заголовок.
     onShown(container: HTMLElement): void;
     scope: ScreenScope;

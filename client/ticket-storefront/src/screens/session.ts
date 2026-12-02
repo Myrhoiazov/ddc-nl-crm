@@ -1,4 +1,6 @@
-import { fetchSession } from '../api';
+import { createHold, fetchSession } from '../api';
+import { describeHoldFailure, type HoldFailure } from '../cart/hold-outcome';
+import { holdRefFor, type HoldRef } from '../cart/hold-ref';
 import type { ScreenContext } from '../context';
 import { h, replaceContent } from '../dom';
 import { fill, formatPrice, pluralize } from '../format';
@@ -20,6 +22,9 @@ interface SessionState {
     session: PublicSession;
     selected: number[];
     view: View;
+    // Ключ последней попытки удержания: повтор после обрыва сети вернёт то же удержание.
+    holdRef: HoldRef | null;
+    holding: boolean;
 }
 
 interface SessionScreen {
@@ -61,6 +66,17 @@ const renderSelectedSeat = (seat: PublicSeat, screen: SessionScreen): HTMLElemen
     ));
 };
 
+const renderContinueButton = (screen: SessionScreen): HTMLElement => {
+    const { messages } = screen.context;
+    const button = h(
+        'button',
+        { class: 'button button--primary button--wide', attrs: { type: 'button' }, onClick: () => { void reserveSeats(screen); } },
+        screen.state.holding ? messages.holdInProgress : messages.continueButton,
+    );
+    button.disabled = screen.state.holding;
+    return button;
+};
+
 const renderSummary = (screen: SessionScreen) => {
     const { messages, locale } = screen.context;
     const { session, selected } = screen.state;
@@ -79,6 +95,7 @@ const renderSummary = (screen: SessionScreen) => {
             h('span', {}, pluralize(selected.length, messages.selectionCount, locale)),
             h('strong', {}, fill(messages.selectionTotal, { price: total })),
         ),
+        renderContinueButton(screen),
     );
 };
 
@@ -136,6 +153,44 @@ const pollSession = async (screen: SessionScreen): Promise<PollOutcome> => {
     }
 };
 
+const dropSeats = (screen: SessionScreen, seatIds: number[]) => {
+    screen.notice.textContent = fill(screen.context.messages.seatsLost, { seats: seatNames(seatIds, screen) });
+    screen.state.selected = screen.state.selected.filter((id) => !seatIds.includes(id));
+};
+
+const HOLD_FAILURE_NOTICE: Record<Exclude<HoldFailure['kind'], 'unavailable'>, (screen: SessionScreen) => string> = {
+    ended: (screen) => screen.context.messages.holdFailed,
+    closed: (screen) => screen.context.messages.sessionSalesClosed,
+    busy: (screen) => screen.context.messages.errorBusy,
+    failed: (screen) => screen.context.messages.holdFailed,
+};
+
+// Отказ в удержании оставляет покупателя на карте: занятые места сняты, карта обновлена.
+const handleHoldFailure = async (screen: SessionScreen, failure: HoldFailure) => {
+    if (failure.kind === 'unavailable') dropSeats(screen, failure.seatIds);
+    else screen.notice.textContent = HOLD_FAILURE_NOTICE[failure.kind](screen);
+    // Сбой сети оставляет ключ: повтор вернёт удержание, если сервер его всё же создал.
+    if (failure.kind !== 'failed' && failure.kind !== 'busy') screen.state.holdRef = null;
+    screen.state.holding = false;
+    refreshView(screen);
+    if (failure.kind === 'unavailable' || failure.kind === 'closed') await pollSession(screen);
+};
+
+// «Продолжить»: удерживаются все выбранные места или ни одного.
+async function reserveSeats(screen: SessionScreen) {
+    const { state, context } = screen;
+    const holdRef = holdRefFor(state.selected, state.holdRef);
+    Object.assign(state, { holdRef, holding: true });
+    screen.notice.textContent = '';
+    renderSummary(screen);
+    try {
+        await createHold({ sessionId: state.session.id, ...holdRef });
+        if (context.scope.alive) context.navigate(context.links.cart(state.session.id, holdRef));
+    } catch (error) {
+        if (context.scope.alive) await handleHoldFailure(screen, describeHoldFailure(error));
+    }
+}
+
 const renderZoomControls = (screen: SessionScreen): HTMLElement => {
     const { messages } = screen.context;
     const zoom = (factor: number) => () => setView(
@@ -155,7 +210,7 @@ const renderZoomControls = (screen: SessionScreen): HTMLElement => {
 
 const buildScreen = (session: PublicSession, context: ScreenContext): SessionScreen => {
     const geometry = resolveGeometry(session);
-    const state: SessionState = { session, selected: [], view: fitView(geometry) };
+    const state: SessionState = { session, selected: [], view: fitView(geometry), holdRef: null, holding: false };
     const labelFor = (seat: PublicSeat, seatState: Parameters<typeof seatAccessibleLabel>[1]) => (
         seatAccessibleLabel(seat, seatState, labelContext({ context, state }))
     );
@@ -205,7 +260,7 @@ const connectMap = (screen: SessionScreen) => {
 export const showSession = (container: HTMLElement, context: ScreenContext, session: PublicSession): SessionScreen => {
     const screen = buildScreen(session, context);
     const { messages } = context;
-    if (!session.salesOpen) screen.notice.textContent = messages.sessionSalesClosed;
+    screen.notice.textContent = session.salesOpen ? context.takeNotice() ?? '' : messages.sessionSalesClosed;
     const mapPanel = h(
         'div',
         { class: 'map-panel' },

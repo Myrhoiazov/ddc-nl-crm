@@ -2,8 +2,15 @@ import { buildStorefrontQuery, isDarkTheme, readStorefrontParams, resolveLocale 
 
 test('reads the event, language and theme from the shortcode query', () => {
     expect(readStorefrontParams('?event=spring-gala-1a2b3c4d&lang=uk&theme=dark')).toEqual({
-        eventSlug: 'spring-gala-1a2b3c4d', sessionId: null, locale: 'uk', theme: 'dark',
+        eventSlug: 'spring-gala-1a2b3c4d', sessionId: null, step: 'seats', locale: 'uk', theme: 'dark',
     });
+});
+
+test('the cart is a step of a session', () => {
+    const params = readStorefrontParams('?event=spring-gala&session=7&step=cart&lang=en');
+    expect([params.sessionId, params.step]).toEqual([7, 'cart']);
+    expect(readStorefrontParams('?session=7&step=admin').step).toBe('seats');
+    expect(buildStorefrontQuery(params, 7, 'cart')).toBe('?event=spring-gala&session=7&step=cart&lang=en');
 });
 
 test('a session id must be a positive integer', () => {
