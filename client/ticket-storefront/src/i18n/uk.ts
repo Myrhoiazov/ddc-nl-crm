@@ -48,4 +48,10 @@ export const uk: Messages = {
     selectionCount: { one: 'Обрано {count} місце', few: 'Обрано {count} місця', many: 'Обрано {count} місць', other: 'Обрано {count} місця' },
     selectionTotal: 'Разом {price}',
     removeSeat: 'Прибрати: {seat}',
+    viewSwitchLabel: 'Вигляд',
+    viewMap: 'Схема',
+    viewList: 'Список',
+    rowHeading: 'Ряд {row}',
+    rowHeadingWithSection: '{section}, ряд {row}',
+    mapKeyboardHint: 'Клавіатура: стрілки — переміщення, Enter або пробіл — вибір.',
 };

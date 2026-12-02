@@ -16,7 +16,7 @@ export const seatName = (seat: PublicSeat, messages: Messages): string => {
     return fill(seat.sectionLabel ? messages.seatNameWithSection : messages.seatName, values);
 };
 
-const stateText = (state: SeatState, messages: Messages): string => (
+export const seatStateText = (state: SeatState, messages: Messages): string => (
     { available: messages.seatAvailable, taken: messages.seatTaken, selected: messages.seatSelected }[state]
 );
 
@@ -33,7 +33,7 @@ const priceText = (category: PublicCategory | undefined, context: LabelContext):
 // «Ряд 3, место 7, VIP, € 45,00, свободно» — полная метка для экранного диктора.
 export const seatAccessibleLabel = (seat: PublicSeat, state: SeatState, context: LabelContext): string => {
     const category = context.session.categories.find((item) => item.id === seat.categoryId);
-    return [seatName(seat, context.messages), category?.name, priceText(category, context), stateText(state, context.messages)]
+    return [seatName(seat, context.messages), category?.name, priceText(category, context), seatStateText(state, context.messages)]
         .filter(Boolean)
         .join(', ');
 };

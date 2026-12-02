@@ -73,7 +73,9 @@ export const renderEventScreen = async (container: HTMLElement, context: ScreenC
     renderLoading(container, context);
     try {
         const event = await fetchEvent(slug);
-        if (context.scope.alive) replaceContent(container, buildEventView(event, context));
+        if (!context.scope.alive) return;
+        replaceContent(container, buildEventView(event, context));
+        context.onShown(container);
     } catch (error) {
         if (!context.scope.alive) return;
         const retry = () => { void renderEventScreen(container, context, slug); };

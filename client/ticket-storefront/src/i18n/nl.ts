@@ -42,6 +42,12 @@ export const nl = {
     selectionCount: { one: '{count} plaats gekozen', other: '{count} plaatsen gekozen' } as PluralForms,
     selectionTotal: 'Totaal {price}',
     removeSeat: 'Verwijder {seat}',
+    viewSwitchLabel: 'Weergave',
+    viewMap: 'Plattegrond',
+    viewList: 'Lijst',
+    rowHeading: 'Rij {row}',
+    rowHeadingWithSection: '{section}, rij {row}',
+    mapKeyboardHint: 'Toetsenbord: pijltjes om te bewegen, Enter of spatie om te kiezen.',
 };
 
 export type Messages = typeof nl;

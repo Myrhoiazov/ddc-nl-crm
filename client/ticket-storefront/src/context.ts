@@ -19,6 +19,8 @@ export interface ScreenContext {
     messages: Messages;
     links: StorefrontLinks;
     navigate(url: string): void;
+    // Экран сообщает, что его содержимое на странице: после перехода фокус уходит на заголовок.
+    onShown(container: HTMLElement): void;
     scope: ScreenScope;
 }
 

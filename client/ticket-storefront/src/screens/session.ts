@@ -1,16 +1,17 @@
 import { fetchSession } from '../api';
 import type { ScreenContext } from '../context';
-import { h, replaceContent, routeLink } from '../dom';
-import { fill, formatPrice, formatSessionDate, formatSessionTime, pluralize } from '../format';
+import { h, replaceContent } from '../dom';
+import { fill, formatPrice, pluralize } from '../format';
+import { createSeatList, type SeatList } from '../list/seat-list';
 import { attachGestures } from '../map/gestures';
-import { seatAccessibleLabel, seatName, type LabelContext } from '../map/labels';
+import { attachKeyboard } from '../map/keyboard';
+import { seatAccessibleLabel, seatName, seatStateOf, seatStateText, type LabelContext } from '../map/labels';
 import { startPolling, type PollOutcome } from '../map/polling';
-import {
-    colorSlotClass, createSeatMap, resolveGeometry, seatIdFromEvent, type MapGeometry, type SeatMap,
-} from '../map/seat-map';
+import { createSeatMap, resolveGeometry, seatIdFromEvent, type MapGeometry, type SeatMap } from '../map/seat-map';
 import { reconcileSelection, selectionTotalCents, toggleSeat } from '../map/selection';
-import { fitView, viewCenter, zoomAt, ZOOM_STEP, type View } from '../map/viewport';
-import type { PublicCategory, PublicSeat, PublicSession } from '../types';
+import { fitView, revealBox, viewCenter, zoomAt, ZOOM_STEP, type View } from '../map/viewport';
+import type { PublicSeat, PublicSession } from '../types';
+import { createViewSwitch, renderLegend, renderSessionHeader } from './session-view';
 import { describeFailure, renderFailure, renderLoading } from './state';
 
 // Экран сеанса: карта зала, легенда категорий, выбор мест и периодическое обновление занятости.
@@ -26,7 +27,10 @@ interface SessionScreen {
     state: SessionState;
     geometry: MapGeometry;
     map: SeatMap;
+    list: SeatList;
     notice: HTMLElement;
+    // Невидимая строка для экранного диктора: что изменилось в выборе.
+    announcer: HTMLElement;
     summary: HTMLElement;
 }
 
@@ -80,7 +84,16 @@ const renderSummary = (screen: SessionScreen) => {
 
 const refreshView = (screen: SessionScreen) => {
     screen.map.update(screen.state.session.seats, screen.state.selected);
+    screen.list.update(screen.state.session.seats, screen.state.selected);
     renderSummary(screen);
+};
+
+// «Ряд 1, место 2, выбрано. Выбрано 2 места» — одно объявление на одно действие покупателя.
+const announceChoice = (screen: SessionScreen, seat: PublicSeat) => {
+    const { messages, locale } = screen.context;
+    const state = seatStateText(seatStateOf(seat, screen.state.selected), messages);
+    const count = pluralize(screen.state.selected.length, messages.selectionCount, locale);
+    screen.announcer.textContent = `${seatName(seat, messages)}, ${state}. ${count}.`;
 };
 
 const NOTICE_BY_OUTCOME = {
@@ -99,6 +112,7 @@ function chooseSeat(screen: SessionScreen, seatId: number) {
     const result = toggleSeat(selected, seat, session.maxSeatsPerOrder);
     screen.state.selected = result.selected;
     screen.notice.textContent = NOTICE_BY_OUTCOME[result.outcome]?.(screen) ?? '';
+    if (result.outcome === 'added' || result.outcome === 'removed') announceChoice(screen, seat);
     refreshView(screen);
 }
 
@@ -122,35 +136,6 @@ const pollSession = async (screen: SessionScreen): Promise<PollOutcome> => {
     }
 };
 
-const renderLegendItem = (category: PublicCategory, screen: SessionScreen): HTMLElement => {
-    const { session } = screen.state;
-    const price = category.priceCents === null ? null : formatPrice(category.priceCents, session.currency, screen.context.locale);
-    return h(
-        'li',
-        { class: 'legend__item' },
-        h('span', { class: `legend__swatch ${colorSlotClass(category.colorSlot)}`, attrs: { 'aria-hidden': 'true' } }),
-        h('span', {}, category.name),
-        price && h('strong', {}, price),
-    );
-};
-
-const renderLegend = (screen: SessionScreen): HTMLElement => {
-    const { messages } = screen.context;
-    const mark = (modifier: string, symbol: string, text: string) => h(
-        'li',
-        { class: 'legend__item' },
-        h('span', { class: `legend__swatch legend__swatch--${modifier}`, attrs: { 'aria-hidden': 'true' } }, symbol),
-        h('span', {}, text),
-    );
-    return h(
-        'ul',
-        { class: 'legend', attrs: { 'aria-label': messages.legendHeading } },
-        ...screen.state.session.categories.map((category) => renderLegendItem(category, screen)),
-        mark('selected', '✓', messages.legendSelected),
-        mark('taken', '×', messages.legendTaken),
-    );
-};
-
 const renderZoomControls = (screen: SessionScreen): HTMLElement => {
     const { messages } = screen.context;
     const zoom = (factor: number) => () => setView(
@@ -168,33 +153,29 @@ const renderZoomControls = (screen: SessionScreen): HTMLElement => {
     );
 };
 
-const renderHeader = (session: PublicSession, context: ScreenContext): HTMLElement => h(
-    'header',
-    { class: 'session-header' },
-    routeLink(context.links.event(), context.navigate, { class: 'back-link' }, `← ${context.messages.backToEvent}`),
-    h('h1', { class: 'event__title' }, session.eventTitle),
-    h(
-        'p',
-        { class: 'session-header__when' },
-        `${formatSessionDate(session.startsAt, context.locale)}, ${formatSessionTime(session.startsAt, context.locale)}`,
-    ),
-    h('p', { class: 'session__venue' }, [session.venue.name, session.venue.city].filter(Boolean).join(', ')),
-);
-
 const buildScreen = (session: PublicSession, context: ScreenContext): SessionScreen => {
     const geometry = resolveGeometry(session);
     const state: SessionState = { session, selected: [], view: fitView(geometry) };
-    const map = createSeatMap({
-        session,
-        geometry,
-        mapLabel: context.messages.mapLabel,
-        labelFor: (seat, seatState) => seatAccessibleLabel(seat, seatState, labelContext({ context, state })),
-    });
-    return {
-        context, state, geometry, map,
-        notice: h('p', { class: 'notice', attrs: { role: 'status', 'aria-live': 'polite' } }),
+    const labelFor = (seat: PublicSeat, seatState: Parameters<typeof seatAccessibleLabel>[1]) => (
+        seatAccessibleLabel(seat, seatState, labelContext({ context, state }))
+    );
+    const screen: SessionScreen = {
+        context, state, geometry,
+        map: createSeatMap({ session, geometry, mapLabel: context.messages.mapLabel, labelFor }),
+        list: createSeatList({ session, messages: context.messages, labelFor, onChoose: (seatId) => chooseSeat(screen, seatId) }),
+        notice: h('p', { class: 'notice', attrs: { role: 'status' } }),
+        announcer: h('p', { class: 'visually-hidden', attrs: { role: 'status' } }),
         summary: h('section', { class: 'selection' }),
     };
+    return screen;
+};
+
+// Место под фокусом клавиатуры должно быть видно и при увеличенной карте.
+const focusSeat = (screen: SessionScreen, seatId: number) => {
+    const seat = screen.state.session.seats.find((item) => item.id === seatId);
+    if (!seat) return;
+    setView(screen, revealBox(screen.state.view, screen.geometry, { x: seat.x, y: seat.y, size: screen.geometry.seatSize }));
+    screen.map.focusSeat(seatId);
 };
 
 const connectMap = (screen: SessionScreen) => {
@@ -208,6 +189,12 @@ const connectMap = (screen: SessionScreen) => {
         const seatId = seatIdFromEvent(event);
         if (seatId !== null && !gestures.wasDragged()) chooseSeat(screen, seatId);
     });
+    attachKeyboard({
+        element: screen.map.element,
+        getSeats: () => screen.state.session.seats,
+        focusSeat: (seatId) => focusSeat(screen, seatId),
+        chooseSeat: (seatId) => chooseSeat(screen, seatId),
+    });
     const poller = startPolling({ poll: () => pollSession(screen), isHidden: () => document.hidden });
     screen.context.scope.onDispose(() => {
         gestures.detach();
@@ -219,15 +206,24 @@ export const showSession = (container: HTMLElement, context: ScreenContext, sess
     const screen = buildScreen(session, context);
     const { messages } = context;
     if (!session.salesOpen) screen.notice.textContent = messages.sessionSalesClosed;
+    const mapPanel = h(
+        'div',
+        { class: 'map-panel' },
+        h('div', { class: 'map-bar' }, h('p', { class: 'map-hint' }, `${messages.mapHint} ${messages.mapKeyboardHint}`), renderZoomControls(screen)),
+        h('div', { class: 'map-frame' }, screen.map.element),
+    );
     replaceContent(
         container,
-        renderHeader(session, context),
-        renderLegend(screen),
-        h('div', { class: 'map-bar' }, h('p', { class: 'map-hint' }, messages.mapHint), renderZoomControls(screen)),
-        h('div', { class: 'map-frame' }, screen.map.element),
+        renderSessionHeader(session, context),
+        renderLegend(session, context),
+        createViewSwitch(context, { map: mapPanel, list: screen.list.element }).element,
+        mapPanel,
+        screen.list.element,
         screen.notice,
+        screen.announcer,
         screen.summary,
     );
+    context.onShown(container);
     refreshView(screen);
     connectMap(screen);
     return screen;

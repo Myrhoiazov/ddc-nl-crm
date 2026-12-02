@@ -7,6 +7,7 @@ export const createTestContext = (locale: Locale = 'en'): ScreenContext & { navi
     messages: messagesFor(locale),
     links: { event: () => '?event=spring-gala', session: (sessionId) => `?event=spring-gala&session=${sessionId}` },
     navigate: jest.fn(),
+    onShown: jest.fn(),
     scope: createScope(),
 });
 

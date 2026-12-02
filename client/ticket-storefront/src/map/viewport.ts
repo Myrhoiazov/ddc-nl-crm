@@ -68,3 +68,10 @@ export const canvasUnitsPerPixel = (view: View, box: ScreenBox): number => view.
 export const distance = (first: Point, second: Point): number => Math.hypot(first.x - second.x, first.y - second.y);
 
 export const midpoint = (first: Point, second: Point): Point => ({ x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 });
+
+// Сдвигает видимую область ровно настолько, чтобы прямоугольник (место под фокусом) попал в неё.
+export const revealBox = (view: View, canvas: CanvasSize, box: { x: number; y: number; size: number }): View => {
+    const shiftX = Math.min(0, box.x - view.x) + Math.max(0, box.x + box.size - (view.x + view.width));
+    const shiftY = Math.min(0, box.y - view.y) + Math.max(0, box.y + box.size - (view.y + view.height));
+    return clampView({ ...view, x: view.x + shiftX, y: view.y + shiftY }, canvas);
+};

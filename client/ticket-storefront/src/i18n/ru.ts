@@ -48,4 +48,10 @@ export const ru: Messages = {
     selectionCount: { one: 'Выбрано {count} место', few: 'Выбрано {count} места', many: 'Выбрано {count} мест', other: 'Выбрано {count} места' },
     selectionTotal: 'Итого {price}',
     removeSeat: 'Убрать: {seat}',
+    viewSwitchLabel: 'Вид',
+    viewMap: 'Схема',
+    viewList: 'Список',
+    rowHeading: 'Ряд {row}',
+    rowHeadingWithSection: '{section}, ряд {row}',
+    mapKeyboardHint: 'Клавиатура: стрелки — перемещение, Enter или пробел — выбор.',
 };

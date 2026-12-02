@@ -33,6 +33,8 @@ export interface SeatMap {
     element: SVGSVGElement;
     update(seats: PublicSeat[], selected: number[]): void;
     setView(view: View): void;
+    // Roving tabindex: в порядке Tab участвует одно место, остальные достижимы стрелками.
+    focusSeat(seatId: number): void;
 }
 
 export const colorSlotClass = (colorSlot: number): string => `slot-${((Math.max(colorSlot, 1) - 1) % COLOR_SLOTS) + 1}`;
@@ -45,7 +47,7 @@ const buildSeatNode = (seat: PublicSeat, size: number, slotClass: string): SVGGE
     const check = `M${seat.x + inset} ${seat.y + size * 0.52}L${seat.x + size * 0.44} ${seat.y + far}L${seat.x + far} ${seat.y + inset}`;
     return svg(
         'g',
-        { class: `seat ${slotClass}`, 'data-seat-id': seat.id, role: 'button' },
+        { class: `seat ${slotClass}`, 'data-seat-id': seat.id, role: 'button', tabindex: -1 },
         svg('rect', { class: 'seat__box', x: seat.x, y: seat.y, width: size, height: size, rx: size * 0.22 }),
         svg('path', { class: 'seat__cross', d: cross }),
         svg('path', { class: 'seat__check', d: check }),
@@ -74,6 +76,8 @@ export const createSeatMap = ({ session, geometry, mapLabel, labelFor }: SeatMap
     // от этого зависит линейный пересчёт координат экрана в координаты зала.
     element.style.aspectRatio = `${geometry.width} / ${geometry.height}`;
     element.style.width = `min(100%, calc(70vh * ${geometry.width / geometry.height}))`;
+    let tabStop = session.seats[0]?.id;
+    nodes.get(tabStop)?.setAttribute('tabindex', '0');
 
     return {
         element,
@@ -83,6 +87,14 @@ export const createSeatMap = ({ session, geometry, mapLabel, labelFor }: SeatMap
             if (node) applySeatState(node, state, labelFor(seat, state));
         }),
         setView: (view) => element.setAttribute('viewBox', `${view.x} ${view.y} ${view.width} ${view.height}`),
+        focusSeat: (seatId) => {
+            const node = nodes.get(seatId);
+            if (!node) return;
+            nodes.get(tabStop)?.setAttribute('tabindex', '-1');
+            tabStop = seatId;
+            node.setAttribute('tabindex', '0');
+            node.focus({ preventScroll: true });
+        },
     };
 };
 

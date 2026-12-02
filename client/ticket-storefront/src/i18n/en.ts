@@ -41,4 +41,10 @@ export const en: Messages = {
     selectionCount: { one: '{count} seat selected', other: '{count} seats selected' },
     selectionTotal: 'Total {price}',
     removeSeat: 'Remove {seat}',
+    viewSwitchLabel: 'View',
+    viewMap: 'Plan',
+    viewList: 'List',
+    rowHeading: 'Row {row}',
+    rowHeadingWithSection: '{section}, row {row}',
+    mapKeyboardHint: 'Keyboard: arrow keys to move, Enter or Space to choose.',
 };

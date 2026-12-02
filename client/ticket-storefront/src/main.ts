@@ -12,8 +12,21 @@ const HTTP_NOT_FOUND = 404;
 const app = document.getElementById('app');
 let scope: DisposableScope | null = null;
 
+// При первой загрузке фокус не трогаем: витрина встроена в чужую страницу. После перехода внутри
+// витрины он ставится на заголовок нового экрана, иначе клавиатура и диктор остаются в пустоте.
+let focusNextScreen = false;
+
+const focusHeading = (container: HTMLElement) => {
+    const heading = container.querySelector('h1');
+    if (!focusNextScreen || !heading) return;
+    focusNextScreen = false;
+    heading.setAttribute('tabindex', '-1');
+    heading.focus();
+};
+
 const navigate = (url: string) => {
     window.history.pushState(null, '', url);
+    focusNextScreen = true;
     showCurrentScreen();
     window.scrollTo(0, 0);
 };
@@ -26,6 +39,7 @@ const createContext = (params: StorefrontParams, screenScope: DisposableScope): 
         session: (sessionId) => buildStorefrontQuery(params, sessionId),
     },
     navigate,
+    onShown: focusHeading,
     scope: screenScope,
 });
 
