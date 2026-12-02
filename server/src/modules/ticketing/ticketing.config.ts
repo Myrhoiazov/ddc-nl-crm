@@ -1,4 +1,5 @@
 import type { OrderSettings } from './order.types';
+import { isFakePaymentEnabled } from './payment.fake-gateway';
 import type { PaymentConfig } from './payment.types';
 import type { TicketSmtpConfig } from './ticket-delivery.types';
 import type { TicketTokenConfig } from './ticket.types';
@@ -44,7 +45,28 @@ const readHttpsUrl = (value: string | undefined): string | null => {
     }
 };
 
+const readSiteOrigin = (env: Env): string | null => {
+    try {
+        return new URL(env.PUBLIC_SITE_URL ?? '').origin;
+    } catch {
+        return null;
+    }
+};
+
+// Тестовая оплата (только разработка): адреса возврата и webhook не нужно задавать вручную,
+// они ведут на этот же сервер и могут быть обычным http. Режим всегда TEST.
+const readFakePaymentConfig = (env: Env): PaymentConfig | null => {
+    const origin = readSiteOrigin(env);
+    if (!origin) return null;
+    return {
+        mode: 'TEST',
+        returnUrl: `${origin}/tickets/?step=order`,
+        webhookUrl: `${origin}/api/v1/ticketing/webhooks/mollie`,
+    };
+};
+
 export const readPaymentConfig = (env: Env = process.env): PaymentConfig | null => {
+    if (isFakePaymentEnabled(env)) return readFakePaymentConfig(env);
     const mode = env.TICKETING_PAYMENT_MODE ?? 'TEST';
     const returnUrl = readHttpsUrl(env.TICKETING_PAYMENT_RETURN_URL);
     const webhookUrl = readHttpsUrl(env.TICKETING_PAYMENT_WEBHOOK_URL);

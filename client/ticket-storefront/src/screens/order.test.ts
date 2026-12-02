@@ -220,6 +220,19 @@ test('the pay page leaves only for the checkout address the server returned', as
     expect(unsafe.navigate).toHaveBeenCalledWith(`?step=order#order=${TOKEN}`, { replace: true });
 });
 
+test('the pay page also accepts the development test checkout on its own server, but no other http address', async () => {
+    const local = `${window.location.origin}/api/v1/ticketing/dev/fake-checkout?payment=tr_fake1x1`;
+    mockFetch(200, { order: order({ checkoutUrl: local }) });
+    const own = createTestContext('en');
+    await renderPayScreen(document.createElement('main'), own, TOKEN);
+    expect(own.leaveTo).toHaveBeenCalledWith(local);
+
+    mockFetch(200, { order: order({ checkoutUrl: 'http://pay.example/checkout' }) });
+    const foreign = createTestContext('en');
+    await renderPayScreen(document.createElement('main'), foreign, TOKEN);
+    expect(foreign.leaveTo).not.toHaveBeenCalled();
+});
+
 test('a paid order is not sent to payment again', async () => {
     mockFetch(200, { order: order({ status: 'PAID', checkoutUrl: null }) });
     const context = createTestContext('en');

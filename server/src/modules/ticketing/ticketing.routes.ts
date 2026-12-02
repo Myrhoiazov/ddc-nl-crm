@@ -19,6 +19,7 @@ import {
     publishSessionController,
 } from './event.controller';
 import { mollieWebhookController } from './payment.controller';
+import { fakeCheckoutPageController, fakeCheckoutSettleController } from './payment.fake-checkout';
 import { resendTicketsController } from './ticket-delivery.controller';
 import publicRouter from './public.routes';
 
@@ -46,5 +47,8 @@ router.post('/admin/orders/:orderId/resend', ...staff, asyncHandler(resendTicket
 // Публичный API витрины — без роли персонала, см. public.routes.ts.
 router.use('/public', publicRouter);
 router.post('/webhooks/mollie', asyncHandler(mollieWebhookController));
+// Тестовая оплата для разработки: без флага оба маршрута отвечают 404.
+router.get('/dev/fake-checkout', asyncHandler(fakeCheckoutPageController));
+router.get('/dev/fake-checkout/settle', asyncHandler(fakeCheckoutSettleController));
 
 export default router;

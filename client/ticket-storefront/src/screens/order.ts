@@ -229,7 +229,17 @@ export const renderOrderScreen = async (container: HTMLElement, context: ScreenC
     else showRecovery(container, context);
 };
 
-const isSafeCheckoutUrl = (url: string | null): url is string => Boolean(url?.startsWith('https://'));
+// Адрес оплаты — https у платёжного провайдера либо страница тестовой оплаты на этом же сервере
+// (разработка). Другие схемы и адреса не открываются.
+const isSafeCheckoutUrl = (url: string | null): url is string => {
+    if (!url) return false;
+    try {
+        const target = new URL(url, window.location.href);
+        return target.protocol === 'https:' || target.origin === window.location.origin;
+    } catch {
+        return false;
+    }
+};
 
 // Промежуточная страница верхнего уровня перед оплатой. Адрес оплаты берётся только из ответа
 // сервера по токену заказа, из URL он не читается — открытого редиректа здесь нет.

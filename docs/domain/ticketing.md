@@ -194,6 +194,11 @@ order status (`GET /orders/current` with the `X-Ticketing-Order-Token` header).
 - Checkout creates the Mollie payment with a saved idempotency key and returns the checkout URL;
   a repeated checkout returns the same order, payment and URL. The URL is hidden again after the
   payment deadline (`public.policy.ts` → `toPublicOrder`).
+- Development only: with `MODE=development` and `TICKETING_FAKE_PAYMENTS=true` Mollie is replaced
+  by `payment.fake-gateway.ts`. Checkout leads to a local test page (`/api/v1/ticketing/dev/fake-checkout`)
+  with pay / fail / cancel; the decision goes through the same `syncPayment` path as a real webhook,
+  so tickets are issued as usual. Return and webhook addresses default to `PUBLIC_SITE_URL`. The
+  flag is passed only by `docker-compose.dev.yml` and has no effect outside development mode.
 - Mollie posts to the separate `POST /api/v1/ticketing/webhooks/mollie` route. The webhook is
   CSRF-exempt, re-reads the payment from Mollie and returns `200` only after the order transaction
   is committed. The CRM webhook and sync skip payments marked `metadata.source='ticketing'`.

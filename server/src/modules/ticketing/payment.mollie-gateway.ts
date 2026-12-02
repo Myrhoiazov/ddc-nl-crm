@@ -4,6 +4,7 @@ import { normalizePaymentStatus } from '../payments/payments.utils.service';
 import {
     fromMollieAmount, readPaymentMetadata, TICKETING_PAYMENT_SOURCE, toMollieAmount, toMollieLocale,
 } from './payment.policy';
+import { fakeGateway, isFakePaymentEnabled } from './payment.fake-gateway';
 import type { CreateRemotePaymentParams, PaymentMode, RemotePayment, TicketPaymentGateway } from './payment.types';
 
 // Адаптер Mollie: общий клиент CRM, но собственные webhook и metadata.source='ticketing'.
@@ -60,7 +61,10 @@ const mollieGateway: TicketPaymentGateway = { createPayment, getPayment, cancelP
 
 let override: TicketPaymentGateway | null = null;
 
-export const getTicketPaymentGateway = (): TicketPaymentGateway => override ?? mollieGateway;
+// В разработке с включённой тестовой оплатой Mollie не вызывается вовсе.
+const defaultGateway = (): TicketPaymentGateway => (isFakePaymentEnabled() ? fakeGateway : mollieGateway);
+
+export const getTicketPaymentGateway = (): TicketPaymentGateway => override ?? defaultGateway();
 
 // Шов для тестов HTTP-маршрутов: настоящая Mollie в них не вызывается.
 export const overrideTicketPaymentGateway = (gateway: TicketPaymentGateway | null) => {
