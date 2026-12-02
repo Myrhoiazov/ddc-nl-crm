@@ -115,7 +115,8 @@ export const RefundForm = memo(({ order, onDone, onCancel }: RefundFormProps) =>
                     disabled={!isReady}
                     onConfirm={submit}
                 />
-                <Button onClick={onCancel}>{t('Отмена')}</Button>
+                {/* «Закрыть», а не «Отмена»: рядом уже есть «Отмена» подтверждения возврата. */}
+                <Button onClick={onCancel}>{t('Закрыть')}</Button>
             </div>
         </div>
     );

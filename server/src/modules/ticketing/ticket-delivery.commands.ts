@@ -86,6 +86,8 @@ const enqueueResendWithAudit = async (
 
 // Повторная отправка билетов персоналом. Билеты есть только у оплаченного заказа; очередь и
 // запись аудита создаются одной транзакцией, чтобы отправка без следа была невозможна.
+const RESENDABLE_STATUSES: TicketOrderStatus[] = [TicketOrderStatus.PAID, TicketOrderStatus.PARTIALLY_REFUNDED];
+
 export const requestResendDelivery = async (
     deps: TicketResendDeps,
     input: ResendDeliveryInput,
@@ -94,7 +96,8 @@ export const requestResendDelivery = async (
         where: { id: input.orderId },
         select: { id: true, buyerEmail: true, status: true },
     });
-    if (!order || order.status !== TicketOrderStatus.PAID) return false;
+    // У частично возвращённого заказа остались действующие билеты: их тоже можно отправить снова.
+    if (!order || !RESENDABLE_STATUSES.includes(order.status)) return false;
 
     await deps.prisma.$transaction((tx) => enqueueResendWithAudit(tx, order, input.actorId));
     return true;

@@ -95,6 +95,9 @@ const ResendButton = memo(({ orderId }: { orderId: number }) => {
     );
 });
 
+// Покупатель — тот, у кого остались оплаченные места: заказ оплачен целиком или возвращён частично.
+const hasTickets = (order: SessionOrder): boolean => order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED';
+
 interface BuyerCardProps {
     order: SessionOrder;
     // После возврата список заказов и сам сеанс перечитываются.
@@ -113,7 +116,7 @@ const BuyerActions = memo(({ order, onChanged }: BuyerCardProps) => {
 
     return (
         <div className={s.actions}>
-            {order.status === 'PAID' && <ResendButton orderId={order.id} />}
+            {hasTickets(order) && <ResendButton orderId={order.id} />}
             {canRefundOrder(order) && <Button onClick={() => setIsRefunding(true)}>{t('Оформить возврат')}</Button>}
         </div>
     );
@@ -158,9 +161,6 @@ const useSessionOrders = (sessionId: number, refreshKey: string) => {
 
     return { orders, state };
 };
-
-// Покупатель — тот, у кого остались оплаченные места: заказ оплачен целиком или возвращён частично.
-const hasTickets = (order: SessionOrder): boolean => order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED';
 
 export const summarizePaid = (orders: SessionOrder[]) => {
     const paid = orders.filter(hasTickets);
