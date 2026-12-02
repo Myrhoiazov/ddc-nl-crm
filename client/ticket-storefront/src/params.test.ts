@@ -1,0 +1,31 @@
+import { isDarkTheme, readStorefrontParams, resolveLocale } from './params';
+
+test('reads the event, language and theme from the shortcode query', () => {
+    expect(readStorefrontParams('?event=spring-gala-1a2b3c4d&lang=uk&theme=dark')).toEqual({
+        eventSlug: 'spring-gala-1a2b3c4d', locale: 'uk', theme: 'dark',
+    });
+});
+
+test('falls back to Dutch for an unknown or missing language', () => {
+    expect(resolveLocale(null)).toBe('nl');
+    expect(resolveLocale('de')).toBe('nl');
+    expect(resolveLocale('constructor')).toBe('nl');
+    expect(resolveLocale('RU')).toBe('ru');
+    expect(resolveLocale('en_US')).toBe('en');
+    expect(resolveLocale('uk-UA')).toBe('uk');
+});
+
+test('rejects a slug the server would not accept', () => {
+    expect(readStorefrontParams('').eventSlug).toBeNull();
+    expect(readStorefrontParams('?event=Spring%20Gala').eventSlug).toBeNull();
+    expect(readStorefrontParams('?event=../admin').eventSlug).toBeNull();
+    expect(readStorefrontParams(`?event=${'a'.repeat(121)}`).eventSlug).toBeNull();
+});
+
+test('an explicit theme wins over the system preference', () => {
+    expect(readStorefrontParams('?theme=neon').theme).toBe('auto');
+    expect(isDarkTheme('auto', true)).toBe(true);
+    expect(isDarkTheme('auto', false)).toBe(false);
+    expect(isDarkTheme('light', true)).toBe(false);
+    expect(isDarkTheme('dark', false)).toBe(true);
+});

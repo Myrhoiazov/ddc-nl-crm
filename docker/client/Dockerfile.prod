@@ -13,7 +13,11 @@ RUN npm run build:prod
 
 FROM nginx:1.27-alpine
 
-COPY docker/client/nginx/default.conf /etc/nginx/conf.d/default.conf
+# Образ nginx сам подставляет переменные окружения в шаблоны из /etc/nginx/templates при старте.
+# По умолчанию витрину билетов можно встроить только на свой же origin.
+ENV TICKETING_FRAME_ANCESTORS="'self'"
+
+COPY docker/client/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/build /usr/share/nginx/html
 
 EXPOSE 80

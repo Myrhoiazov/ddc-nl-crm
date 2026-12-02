@@ -171,11 +171,12 @@ Students/Verification sections ticked; Mollie sections deliberately left for Pha
 
 ## Ticketing — фаза 5: витрина и WordPress
 
-План в `tasks/plan.md`. F1 сделан; F2+ ждут решения владельца по стеку бандла и домену витрины.
+План в `tasks/plan.md`. Решено владельцем: чистый TS + esbuild, путь `/tickets/` на хосте CRM.
 
 - [x] F1 — публичные чтения: событие по slug, конфигурация, локаль `uk` (server build, `test:ticketing` 75/75,
   `test:ticketing:db` 55/55 на временной MySQL; Skylos — только advisory I/A/D).
-- [ ] F2 — каркас бандла, раздача, `frame-ancestors`, страница события.
+- [x] F2 — каркас бандла, раздача, `frame-ancestors`, страница события (jest 16/16, бандл 5 КБ gzip,
+  браузер: 4 языка, 360 px и десктоп, светлая и тёмная тема).
 - [ ] F3 — карта зала и выбор мест.
 - [ ] F4 — списочный режим и доступность.
 - [ ] F5 — удержание, корзина, таймер, отказ.

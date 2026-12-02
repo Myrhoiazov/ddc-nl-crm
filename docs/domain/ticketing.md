@@ -186,8 +186,11 @@ order status (`GET /orders/current` with the `X-Ticketing-Order-Token` header).
   `TICKETING_TOKEN_SECRET` of at least 32 characters are set. Tickets are signed with
   `TICKETING_TICKET_TOKEN_SECRET` when present, otherwise with the order secret
   (`ticketing.config.ts`).
-- It is same-origin only: no extra CORS origins are opened, the storefront is expected to be
-  served from the CRM front-end host.
+- It is same-origin only: no extra CORS origins are opened. The storefront is a separate bundle
+  (`client/ticket-storefront/`, plain TypeScript, no admin code) served at `/tickets/` on the CRM
+  front-end host. Only that path may be framed by other sites: frontend-nginx (production) and
+  `storefront-static.ts` (development) send `frame-ancestors` from `TICKETING_FRAME_ANCESTORS`,
+  which defaults to `'self'`.
 - Checkout creates the Mollie payment with a saved idempotency key and returns the checkout URL;
   a repeated checkout returns the same order, payment and URL. The URL is hidden again after the
   payment deadline (`public.policy.ts` → `toPublicOrder`).

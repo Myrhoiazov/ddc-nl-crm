@@ -1,0 +1,41 @@
+import path from 'path';
+
+// Раздача витрины билетов backend-ом в разработке (server/public/tickets). Общий helmet запрещает
+// встраивание CRM в чужие страницы; витрина — единственное исключение, и только для сайтов из
+// TICKETING_FRAME_ANCESTORS. В проде тот же заголовок выставляет frontend-nginx.
+
+type Env = Record<string, string | undefined>;
+
+const SELF_ONLY = "'self'";
+const SOURCE_PATTERN = /^(?:'self'|'none'|https:\/\/[a-z0-9.*-]+(?::\d{1,5})?|http:\/\/localhost(?::\d{1,5})?)$/;
+
+// Значение попадает в HTTP-заголовок: принимается только список корректных источников CSP.
+export const readFrameAncestors = (env: Env = process.env): string => {
+    const sources = (env.TICKETING_FRAME_ANCESTORS ?? '').trim().split(/\s+/).filter(Boolean);
+    return sources.length > 0 && sources.every((source) => SOURCE_PATTERN.test(source)) ? sources.join(' ') : SELF_ONLY;
+};
+
+export const withFrameAncestors = (policy: string, ancestors: string): string => {
+    const kept = policy.split(';').map((directive) => directive.trim())
+        .filter((directive) => directive && !directive.startsWith('frame-ancestors'));
+    return [...kept, `frame-ancestors ${ancestors}`].join(';');
+};
+
+export const isStorefrontFile = (filePath: string): boolean => (
+    filePath.split(path.sep).slice(-2, -1)[0] === 'tickets'
+);
+
+interface HeaderTarget {
+    getHeader(name: string): unknown;
+    setHeader(name: string, value: string): unknown;
+    removeHeader(name: string): void;
+}
+
+export const applyStorefrontHeaders = (res: HeaderTarget, filePath: string, env: Env = process.env): void => {
+    if (!isStorefrontFile(filePath)) return;
+    const policy = String(res.getHeader('Content-Security-Policy') ?? '');
+    res.setHeader('Content-Security-Policy', withFrameAncestors(policy, readFrameAncestors(env)));
+    // X-Frame-Options не умеет список сайтов и перекрыл бы frame-ancestors.
+    res.removeHeader('X-Frame-Options');
+    if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+};

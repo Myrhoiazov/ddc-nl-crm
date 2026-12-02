@@ -138,7 +138,7 @@ graph LR
 - **[Факт]** i18n: `fallbackLng: 'en'`, локали только `en` и `ru` (`client/public/locales/`). **Нидерландской локали нет.**
 - **[Факт]** `@use-gesture/react` и `@react-spring/web` есть в зависимостях (`client/package.json`), использований `use-gesture` в `client/src` поиск не нашёл.
 - **[Факт]** Прецедент отдельного лёгкого бандла: `client/telegram-mini-app/` (esbuild, без зависимостей), собирается в `build:prod` и раздаётся frontend-nginx (`client/package.json` → `build:prod`, `CONTEXT.md:161`).
-- **[Факт]** Frontend-nginx не выставляет ни CSP, ни `X-Frame-Options` (`docker/client/nginx/default.conf`) — статический бандл можно встроить в iframe уже сейчас; API при этом отдаёт `frame-ancestors 'self'`, но на XHR это не влияет.
+- **[Факт]** Frontend-nginx не выставляет ни CSP, ни `X-Frame-Options` (`docker/client/nginx/default.conf.template`; исключение — `/tickets/`, см. `TICKETING_FRAME_ANCESTORS`) — статический бандл можно встроить в iframe уже сейчас; API при этом отдаёт `frame-ancestors 'self'`, но на XHR это не влияет.
 
 ## 7. WordPress
 

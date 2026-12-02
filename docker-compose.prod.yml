@@ -8,6 +8,8 @@ services:
       args:
         CLIENT_API_URL: ${CLIENT_API_URL_PROD:?CLIENT_API_URL_PROD не задан — см. .env.example}
     restart: unless-stopped
+    environment:
+      TICKETING_FRAME_ANCESTORS: ${TICKETING_FRAME_ANCESTORS:-'self'}
     ports:
       # Только loopback: наружу стек отдаёт nginx на хосте (TLS), а Docker публикует порты в обход ufw.
       - "127.0.0.1:${FRONTEND_PORT_PROD:?FRONTEND_PORT_PROD не задан — см. .env.example}:80"

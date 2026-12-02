@@ -33,7 +33,8 @@ const config: Config = {
         "<rootDir>"
     ],
     testMatch: [
-        "<rootDir>/src/**/*(*.)@(test|spec).[tj]s?(x)"
+        "<rootDir>/src/**/*(*.)@(test|spec).[tj]s?(x)",
+        "<rootDir>/ticket-storefront/src/**/*.test.ts"
     ],
     setupFilesAfterEnv: [
         "<rootDir>/config/jest/setupTests.ts"

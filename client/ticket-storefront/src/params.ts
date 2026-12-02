@@ -1,0 +1,46 @@
+import type { Locale } from './types';
+
+// Параметры витрины приходят из шорткода сайта: ?event=<slug>&lang=<язык>&theme=<схема>.
+
+export const LOCALES: readonly Locale[] = ['nl', 'en', 'ru', 'uk'];
+export const DEFAULT_LOCALE: Locale = 'nl';
+
+export type Theme = 'light' | 'dark' | 'auto';
+
+export interface StorefrontParams {
+    eventSlug: string | null;
+    locale: Locale;
+    theme: Theme;
+}
+
+// Формат совпадает с серверным eventSlugSchema: остальное сервер всё равно отклонит.
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG_MAX_LENGTH = 120;
+
+const isLocale = (value: string): value is Locale => (LOCALES as readonly string[]).includes(value);
+
+// Polylang отдаёт язык и как «nl», и как «nl_NL»/«nl-NL».
+export const resolveLocale = (value: string | null): Locale => {
+    const language = (value ?? '').trim().toLowerCase().split(/[-_]/)[0];
+    return isLocale(language) ? language : DEFAULT_LOCALE;
+};
+
+const resolveSlug = (value: string | null): string | null => {
+    const slug = (value ?? '').trim();
+    return slug.length <= SLUG_MAX_LENGTH && SLUG_PATTERN.test(slug) ? slug : null;
+};
+
+const resolveTheme = (value: string | null): Theme => (value === 'light' || value === 'dark' ? value : 'auto');
+
+export const readStorefrontParams = (search: string): StorefrontParams => {
+    const query = new URLSearchParams(search);
+    return {
+        eventSlug: resolveSlug(query.get('event')),
+        locale: resolveLocale(query.get('lang')),
+        theme: resolveTheme(query.get('theme')),
+    };
+};
+
+export const isDarkTheme = (theme: Theme, systemPrefersDark: boolean): boolean => (
+    theme === 'dark' || (theme === 'auto' && systemPrefersDark)
+);

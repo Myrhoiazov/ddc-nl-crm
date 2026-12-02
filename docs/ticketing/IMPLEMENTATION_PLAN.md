@@ -164,7 +164,10 @@
 - **Статус (ветка `feat/ticketing`):** F1 — публичные чтения для витрины: `GET /public/config`
   (site key Turnstile, версия условий, языки), `GET /public/events/:slug` (событие и публичные
   сеансы с ценой «от» и числом свободных мест), локаль заказа `uk` (в Mollie уходит как `en_US`).
-  Бандл витрины (F2–F8) не начат.
+  F2 — пакет `client/ticket-storefront/` (чистый TS + esbuild, без новых зависимостей): страница
+  события `/tickets/?event=<slug>&lang=<nl|en|ru|uk>&theme=<light|dark|auto>`, словари четырёх
+  языков, сборка в `client/build/tickets/` с бюджетом 150 КБ gzip; frontend-nginx отдаёт `/tickets/`
+  с `frame-ancestors` из `TICKETING_FRAME_ANCESTORS`. Карта мест и покупка (F3–F8) не начаты.
 
 ### Фаза 6 — операции: заказы, возвраты, отчёты, check-in (8–10 дн.)
 - Поиск и карточка заказа, ручная блокировка, возвраты через Mollie, отмена сеанса.
