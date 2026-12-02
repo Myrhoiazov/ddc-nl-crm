@@ -56,20 +56,24 @@ export type ScannerState = 'idle' | 'starting' | 'scanning' | 'denied';
 
 const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((track) => track.stop());
 
-export const useQrScanner = (onCode: (code: string) => void) => {
+// Камера: включение, выключение и поток. Отдельно от распознавания.
+const useCamera = () => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
-    const seenRef = useRef<SeenCode | null>(null);
     // Камеру попросили выключить (или страницу покинули), пока браузер ещё спрашивал разрешение.
     const wantedRef = useRef(false);
     const [state, setState] = useState<ScannerState>('idle');
 
-    const stop = useCallback(() => {
+    const release = useCallback(() => {
         wantedRef.current = false;
         stopStream(streamRef.current);
         streamRef.current = null;
-        setState('idle');
     }, []);
+
+    const stop = useCallback(() => {
+        release();
+        setState('idle');
+    }, [release]);
 
     const start = useCallback(async () => {
         wantedRef.current = true;
@@ -91,9 +95,21 @@ export const useQrScanner = (onCode: (code: string) => void) => {
         }
     }, []);
 
+    // Камера выключается, когда страницу покидают.
+    useEffect(() => release, [release]);
+
+    return { videoRef, state, start, stop };
+};
+
+type VideoRef = ReturnType<typeof useCamera>['videoRef'];
+
+// Распознавание QR в кадре, пока камера включена.
+const useDetection = (videoRef: VideoRef, isScanning: boolean, onCode: (code: string) => void) => {
+    const seenRef = useRef<SeenCode | null>(null);
+
     useEffect(() => {
         const Detector = getDetectorConstructor();
-        if (state !== 'scanning' || !Detector) return undefined;
+        if (!isScanning || !Detector) return undefined;
         const detector = new Detector({ formats: ['qr_code'] });
         // Распознавание асинхронно: кадр, начатый до выключения камеры или смены сеанса,
         // не должен отметить проход после них.
@@ -110,13 +126,11 @@ export const useQrScanner = (onCode: (code: string) => void) => {
             isCurrent = false;
             window.clearInterval(timer);
         };
-    }, [state, onCode]);
+    }, [videoRef, isScanning, onCode]);
+};
 
-    // Камера выключается, когда страницу покидают.
-    useEffect(() => () => {
-        wantedRef.current = false;
-        stopStream(streamRef.current);
-    }, []);
-
-    return { videoRef, state, start, stop };
+export const useQrScanner = (onCode: (code: string) => void) => {
+    const camera = useCamera();
+    useDetection(camera.videoRef, camera.state === 'scanning', onCode);
+    return camera;
 };
