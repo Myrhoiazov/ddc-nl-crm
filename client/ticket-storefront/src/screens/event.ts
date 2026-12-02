@@ -1,6 +1,6 @@
 import { fetchEvent } from '../api';
 import type { ScreenContext } from '../context';
-import { h, replaceContent } from '../dom';
+import { h, replaceContent, routeLink } from '../dom';
 import { fill, formatPrice, formatSessionDate, formatSessionTime, pluralize } from '../format';
 import type { PublicEvent, PublicEventSession, PublicVenue } from '../types';
 import { describeFailure, renderFailure, renderLoading } from './state';
@@ -46,6 +46,9 @@ const renderSession = (session: PublicEventSession, context: ScreenContext): HTM
             { class: 'session__offer' },
             price && h('span', { class: 'session__price' }, price),
             h('span', { class: isBookable(session) ? 'badge badge--open' : 'badge badge--closed' }, availabilityLabel(session, context)),
+            isBookable(session) && routeLink(
+                context.links.session(session.id), context.navigate, { class: 'button button--primary' }, context.messages.chooseSeats,
+            ),
         ),
     );
 };
@@ -69,8 +72,10 @@ export const buildEventView = (event: PublicEvent, context: ScreenContext): HTML
 export const renderEventScreen = async (container: HTMLElement, context: ScreenContext, slug: string): Promise<void> => {
     renderLoading(container, context);
     try {
-        replaceContent(container, buildEventView(await fetchEvent(slug), context));
+        const event = await fetchEvent(slug);
+        if (context.scope.alive) replaceContent(container, buildEventView(event, context));
     } catch (error) {
+        if (!context.scope.alive) return;
         const retry = () => { void renderEventScreen(container, context, slug); };
         renderFailure(container, context, describeFailure(error, context.messages), retry);
     }

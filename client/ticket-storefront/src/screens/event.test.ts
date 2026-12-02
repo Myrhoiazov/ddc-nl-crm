@@ -1,11 +1,10 @@
 import { ApiError } from '../api';
-import type { ScreenContext } from '../context';
-import { messagesFor } from '../i18n';
+import { createTestContext, mockFetch } from '../context.testHelpers';
 import type { PublicEvent, PublicEventSession } from '../types';
 import { availabilityLabel, buildEventView, renderEventScreen } from './event';
 import { describeFailure } from './state';
 
-const context: ScreenContext = { locale: 'en', messages: messagesFor('en') };
+const context = createTestContext('en');
 
 const session = (overrides: Partial<PublicEventSession> = {}): PublicEventSession => ({
     id: 7,
@@ -28,12 +27,6 @@ const event = (overrides: Partial<PublicEvent> = {}): PublicEvent => ({
     ...overrides,
 });
 
-const mockFetch = (status: number, body: unknown) => {
-    const fetchMock = jest.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-    return fetchMock;
-};
-
 test('the event page shows title, venue, venue-local time, price and free seats', () => {
     const view = buildEventView(event(), context);
 
@@ -43,6 +36,15 @@ test('the event page shows title, venue, venue-local time, price and free seats'
     expect(view.querySelector('.session__doors')?.textContent).toBe('Doors open at 18:15');
     expect(view.querySelector('.session__price')?.textContent).toBe('From €25.00');
     expect(view.querySelector('.badge')?.textContent).toBe('12 seats left');
+});
+
+test('only a bookable session links to its seating plan', () => {
+    const view = buildEventView(event({ sessions: [session(), session({ id: 8, availableSeats: 0 })] }), context);
+    const links = [...view.querySelectorAll('a')];
+
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['?event=spring-gala&session=7']);
+    links[0].click();
+    expect(context.navigate).toHaveBeenCalledWith('?event=spring-gala&session=7');
 });
 
 test('availability distinguishes sold out from closed sales', () => {

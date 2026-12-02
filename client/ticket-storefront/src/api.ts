@@ -1,4 +1,4 @@
-import type { PublicEvent, StorefrontConfig } from './types';
+import type { PublicEvent, PublicSession } from './types';
 
 // Витрина живёт на том же origin, что и API: CORS не открыт, cookie не нужны.
 const API_ROOT = '/api/v1/ticketing/public';
@@ -18,6 +18,6 @@ const apiGet = async <T>(path: string): Promise<T> => {
     return response.json() as Promise<T>;
 };
 
-export const fetchConfig = () => apiGet<StorefrontConfig>('/config');
-
 export const fetchEvent = (slug: string) => apiGet<PublicEvent>(`/events/${encodeURIComponent(slug)}`);
+
+export const fetchSession = (sessionId: number) => apiGet<PublicSession>(`/sessions/${sessionId}`);

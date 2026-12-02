@@ -2,12 +2,6 @@
 
 export type Locale = 'nl' | 'en' | 'ru' | 'uk';
 
-export interface StorefrontConfig {
-    captchaSiteKey: string | null;
-    termsVersion: string;
-    locales: string[];
-}
-
 export interface PublicVenue {
     name: string;
     address: string | null;
@@ -31,4 +25,38 @@ export interface PublicEvent {
     description: string | null;
     posterUrl: string | null;
     sessions: PublicEventSession[];
+}
+
+export interface PublicCategory {
+    id: number;
+    name: string;
+    colorSlot: number;
+    priceCents: number | null;
+}
+
+export interface PublicSeat {
+    id: number;
+    categoryId: number;
+    sectionLabel: string;
+    rowLabel: string;
+    seatLabel: string;
+    x: number;
+    y: number;
+    status: 'AVAILABLE' | 'TAKEN';
+}
+
+export interface PublicSession {
+    id: number;
+    eventTitle: string;
+    eventDescription: string | null;
+    startsAt: string;
+    doorsAt: string | null;
+    venue: PublicVenue;
+    salesOpen: boolean;
+    currency: string;
+    maxSeatsPerOrder: number;
+    holdTtlSeconds: number;
+    canvas: { width: number; height: number; seatSize: number } | null;
+    categories: PublicCategory[];
+    seats: PublicSeat[];
 }

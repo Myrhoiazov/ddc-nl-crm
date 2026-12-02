@@ -9,6 +9,7 @@ export type Theme = 'light' | 'dark' | 'auto';
 
 export interface StorefrontParams {
     eventSlug: string | null;
+    sessionId: number | null;
     locale: Locale;
     theme: Theme;
 }
@@ -30,12 +31,17 @@ const resolveSlug = (value: string | null): string | null => {
     return slug.length <= SLUG_MAX_LENGTH && SLUG_PATTERN.test(slug) ? slug : null;
 };
 
+const resolveSessionId = (value: string | null): number | null => (
+    value !== null && /^[1-9]\d{0,9}$/.test(value) ? Number(value) : null
+);
+
 const resolveTheme = (value: string | null): Theme => (value === 'light' || value === 'dark' ? value : 'auto');
 
 export const readStorefrontParams = (search: string): StorefrontParams => {
     const query = new URLSearchParams(search);
     return {
         eventSlug: resolveSlug(query.get('event')),
+        sessionId: resolveSessionId(query.get('session')),
         locale: resolveLocale(query.get('lang')),
         theme: resolveTheme(query.get('theme')),
     };
@@ -44,3 +50,13 @@ export const readStorefrontParams = (search: string): StorefrontParams => {
 export const isDarkTheme = (theme: Theme, systemPrefersDark: boolean): boolean => (
     theme === 'dark' || (theme === 'auto' && systemPrefersDark)
 );
+
+// Ссылка на экран витрины: язык и тема переходят вместе с покупателем.
+export const buildStorefrontQuery = (params: StorefrontParams, sessionId: number | null): string => {
+    const query = new URLSearchParams();
+    if (params.eventSlug) query.set('event', params.eventSlug);
+    if (sessionId !== null) query.set('session', String(sessionId));
+    query.set('lang', params.locale);
+    if (params.theme !== 'auto') query.set('theme', params.theme);
+    return `?${query.toString()}`;
+};

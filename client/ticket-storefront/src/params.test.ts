@@ -1,9 +1,22 @@
-import { isDarkTheme, readStorefrontParams, resolveLocale } from './params';
+import { buildStorefrontQuery, isDarkTheme, readStorefrontParams, resolveLocale } from './params';
 
 test('reads the event, language and theme from the shortcode query', () => {
     expect(readStorefrontParams('?event=spring-gala-1a2b3c4d&lang=uk&theme=dark')).toEqual({
-        eventSlug: 'spring-gala-1a2b3c4d', locale: 'uk', theme: 'dark',
+        eventSlug: 'spring-gala-1a2b3c4d', sessionId: null, locale: 'uk', theme: 'dark',
     });
+});
+
+test('a session id must be a positive integer', () => {
+    expect(readStorefrontParams('?session=42').sessionId).toBe(42);
+    expect(readStorefrontParams('?session=0').sessionId).toBeNull();
+    expect(readStorefrontParams('?session=4.2').sessionId).toBeNull();
+    expect(readStorefrontParams('?session=1e3').sessionId).toBeNull();
+});
+
+test('links between screens keep the language and an explicit theme', () => {
+    const params = readStorefrontParams('?event=spring-gala&lang=ru&theme=dark');
+    expect(buildStorefrontQuery(params, 7)).toBe('?event=spring-gala&session=7&lang=ru&theme=dark');
+    expect(buildStorefrontQuery(readStorefrontParams('?event=spring-gala'), null)).toBe('?event=spring-gala&lang=nl');
 });
 
 test('falls back to Dutch for an unknown or missing language', () => {

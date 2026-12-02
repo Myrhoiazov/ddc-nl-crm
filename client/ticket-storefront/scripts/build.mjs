@@ -40,6 +40,8 @@ const TOKEN_NAMES = [
     'success-text-redesigned',
     'danger-bg-redesigned',
     'danger-text-redesigned',
+    // Категориальная палитра: цвет категории мест по colorSlot схемы зала.
+    ...Array.from({ length: 8 }, (_, index) => [`style-${index + 1}-bg-redesigned`, `style-${index + 1}-text-redesigned`]).flat(),
 ];
 
 const RADIUS_NAMES = ['radius-sm-redesigned', 'radius-md-redesigned', 'radius-lg-redesigned', 'radius-pill-redesigned'];

@@ -15,14 +15,17 @@ const HTTP_NOT_FOUND = 404;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_UNAVAILABLE = 503;
 
-const failureByStatus = (messages: Messages): Record<number, FailureText> => ({
-    [HTTP_NOT_FOUND]: { title: messages.eventMissingTitle, text: messages.eventMissingText, canRetry: false },
+export type MissingText = Pick<FailureText, 'title' | 'text'>;
+
+const failureByStatus = (messages: Messages, missing: MissingText): Record<number, FailureText> => ({
+    [HTTP_NOT_FOUND]: { ...missing, canRetry: false },
     [HTTP_TOO_MANY_REQUESTS]: { title: messages.errorTitle, text: messages.errorBusy, canRetry: true },
     [HTTP_UNAVAILABLE]: { title: messages.salesUnavailableTitle, text: messages.salesUnavailableText, canRetry: true },
 });
 
-export const describeFailure = (error: unknown, messages: Messages): FailureText => {
-    const known = error instanceof ApiError ? failureByStatus(messages)[error.status] : undefined;
+export const describeFailure = (error: unknown, messages: Messages, missing?: MissingText): FailureText => {
+    const notFound = missing ?? { title: messages.eventMissingTitle, text: messages.eventMissingText };
+    const known = error instanceof ApiError ? failureByStatus(messages, notFound)[error.status] : undefined;
     return known ?? { title: messages.errorTitle, text: messages.errorNetwork, canRetry: true };
 };
 
