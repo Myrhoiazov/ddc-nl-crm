@@ -40,6 +40,20 @@ The minimal seed is in `server/scripts/e2e-seed.ts`. Add only the data required
 by a new scenario there, or create scenario-specific data with a unique name;
 do not reuse development data or commit credentials from another environment.
 
+## Ticketing
+
+`e2e/specs/ticketing.spec.ts` walks one order through the real storefront, API and database: a
+buyer picks two seats and pays, staff find the order, admit one guest and refund the other seat.
+
+- The seed creates a hall, a published seat map and the event `e2e-gala` with one session on sale.
+- `e2e:setup` builds the storefront bundle into `server/public/tickets`; the API serves it at
+  `http://127.0.0.1:18081/tickets/`.
+- The only replaced third party is Mollie: `TICKETING_FAKE_PAYMENTS=true` in `playwright.config.ts`
+  swaps in the in-process fake gateway, whose checkout page the spec clicks through. It is
+  unreachable unless `MODE=development`.
+- Turnstile keys are blanked in the same config, so a local `.env` cannot turn the checkout
+  captcha on.
+
 ## Adding a test
 
 Place a spec under `e2e/specs/`. Prefer role, label, placeholder, and stable

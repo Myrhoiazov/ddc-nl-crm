@@ -232,6 +232,7 @@ Students/Verification sections ticked; Mollie sections deliberately left for Pha
 
 - [x] Алерты персоналу в Telegram (`test:ticketing` 128/128, `test:auth` 226/226, DB-тест счётчиков на
   `ddc_ticketing_test`). Отправка в настоящий Telegram не проверялась.
-- [ ] E2E Playwright с имитацией Mollie.
-- [ ] Runbook.
+- [x] E2E Playwright с имитацией Mollie: `npm run e2e` — 18 из 18, включая новый сценарий билетов. В спеках страницы
+  «Уведомления» число переключателей обновлено с 11 до 12 (новый тип).
+- [x] Runbook: `docs/ticketing/RUNBOOK.md`.
 - [ ] Нагрузочный тест, репетиция check-in, восстановление из бэкапа, пробная продажа — нужен владелец.

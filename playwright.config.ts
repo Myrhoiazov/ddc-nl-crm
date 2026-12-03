@@ -18,6 +18,16 @@ const serverEnvironment = {
     TELEGRAM_OIDC_CLIENT_SECRET: 'e2e-telegram-client-secret',
     TELEGRAM_OIDC_REDIRECT_URI: 'http://127.0.0.1:18081/api/v1/auth/telegram/callback',
     TELEGRAM_OIDC_TEST_MODE: 'true',
+    // Ticketing: sales are open and Mollie is replaced by the in-process fake gateway (only
+    // reachable with MODE=development, see isFakePaymentEnabled). The storefront is served by
+    // this API from server/public/tickets. Empty Turnstile keys keep a local .env from turning
+    // the checkout captcha on.
+    TICKETING_SALES_ENABLED: 'true',
+    TICKETING_FAKE_PAYMENTS: 'true',
+    TICKETING_TOKEN_SECRET: 'e2e-only-ticketing-token-secret-0000',
+    PUBLIC_SITE_URL: 'http://127.0.0.1:18081',
+    TURNSTILE_SITE_KEY: '',
+    TURNSTILE_SECRET_KEY: '',
 };
 
 export default defineConfig({
