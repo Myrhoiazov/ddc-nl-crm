@@ -6,6 +6,7 @@ import { buildBuyersCsv, buildSalesReport, type ReportOrder, type SalesReport, t
 const reportOrderSelect = {
     number: true,
     status: true,
+    reviewReason: true,
     buyerName: true,
     buyerEmail: true,
     buyerPhone: true,
@@ -18,6 +19,7 @@ const reportOrderSelect = {
         select: {
             status: true, sectionLabel: true, rowLabel: true, seatLabel: true, categoryName: true, priceCents: true,
             ticket: { select: { shortCode: true, status: true } },
+            refund: { select: { status: true } },
         },
     },
 } as const satisfies Prisma.TicketOrderSelect;

@@ -38,6 +38,12 @@ const PaymentFacts = memo(({ payment, currency }: { payment: AttentionPayment; c
             <dd>{payment.molliePaymentId ?? t('не создан')}</dd>
             <dt>{t('Сумма платежа')}</dt>
             <dd>{formatMoney(payment.amountCents, currency)}</dd>
+            {payment.refundedCents > 0 && (
+                <>
+                    <dt>{t('Уже возвращено в Mollie')}</dt>
+                    <dd>{formatMoney(payment.refundedCents, currency)}</dd>
+                </>
+            )}
             {payment.chargedBackCents > 0 && (
                 <>
                     <dt>{t('Оспорено')}</dt>

@@ -22,6 +22,8 @@ export interface RefundableOrder {
     status: string;
     // Причина ручного разбора; имеет смысл только для заказа в NEEDS_REVIEW.
     reviewReason?: string | null;
+    // Сколько по платежу уже вернули мимо CRM, в кабинете Mollie.
+    paymentRefundedCents?: number;
     totalCents: number;
     refundedCents: number;
     // Сумма возвратов, которые начаты, но ещё не подтверждены Mollie.
@@ -40,10 +42,17 @@ const REFUNDABLE_ORDER_STATUSES = ['PAID', 'PARTIALLY_REFUNDED'];
 // секрета билетов ждёт настройки и всё ещё держит свои места.
 export const isReviewRefundable = (reviewReason: string | null | undefined): boolean => reviewReason === 'LATE_PAYMENT';
 
+// Позднюю оплату, которую уже вернули в кабинете Mollie, из CRM вернуть нельзя: Mollie откажет,
+// а заказ останется с возвратом, который никогда не завершится.
+export const isLateRefundOpen = (reviewReason: string | null | undefined, paymentRefundedCents: number): boolean => (
+    isReviewRefundable(reviewReason) && paymentRefundedCents === 0
+);
+
 // Поздняя оплата возвращается только целиком: делить её по местам, которых у заказа нет, незачем.
 const isRefundableOrder = (order: RefundableOrder, itemIds: number[]): boolean => {
     if (REFUNDABLE_ORDER_STATUSES.includes(order.status)) return true;
-    return order.status === 'NEEDS_REVIEW' && isReviewRefundable(order.reviewReason) && itemIds.length === 0;
+    return order.status === 'NEEDS_REVIEW' && itemIds.length === 0
+        && isLateRefundOpen(order.reviewReason, order.paymentRefundedCents ?? 0);
 };
 
 const rejected = (reason: RefundRejection): RefundPlan => ({ kind: 'rejected', reason });

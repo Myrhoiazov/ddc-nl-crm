@@ -54,6 +54,11 @@ test('a late payment for seats that were taken meanwhile is returned in full', (
     assert.equal(isReviewRefundable('LATE_PAYMENT'), true);
 });
 
+test('a late payment already returned outside the CRM is not returned again', () => {
+    assert.deepEqual(planRefund(lateOrder({ paymentRefundedCents: 7650 }), []), { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+    assert.deepEqual(planRefund(lateOrder({ paymentRefundedCents: 1 }), []), { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+});
+
 test('a late payment is never returned in part', () => {
     assert.deepEqual(planRefund(lateOrder(), [1]), { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
 });

@@ -55,7 +55,7 @@ const orderForRefundSelect = {
     currency: true,
     items: { select: { id: true, status: true, priceCents: true, ticket: { select: { status: true } } } },
     refunds: { where: { status: { in: ['PENDING', 'FAILED'] } }, select: { amountCents: true } },
-    payments: { where: { status: 'paid' }, select: { molliePaymentId: true } },
+    payments: { where: { status: 'paid' }, select: { molliePaymentId: true, refundedCents: true } },
 } as const satisfies Prisma.TicketOrderSelect;
 
 type OrderForRefund = Prisma.TicketOrderGetPayload<{ select: typeof orderForRefundSelect }>;
@@ -63,6 +63,7 @@ type OrderForRefund = Prisma.TicketOrderGetPayload<{ select: typeof orderForRefu
 const planFor = (order: OrderForRefund, itemIds: number[]) => planRefund({
     status: order.status,
     reviewReason: order.reviewReason,
+    paymentRefundedCents: order.payments.reduce((total, payment) => total + payment.refundedCents, 0),
     totalCents: order.totalCents,
     refundedCents: order.refundedCents,
     unsettledCents: order.refunds.reduce((total, refund) => total + refund.amountCents, 0),

@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { isReviewRefundable } from './refund.policy';
+import { isLateRefundOpen } from './refund.policy';
 
 // «Требуют внимания»: то, что система не решает сама и что без человека останется висеть.
 //   1. Заказы на ручном разборе (NEEDS_REVIEW) — деньги и места разошлись.
@@ -76,8 +76,9 @@ export const toReviewOrder = ({ refunds, ...order }: ReviewOrderRow): ReviewOrde
     ...order,
     refundStarted: refunds.length > 0,
     refundable: refunds.length === 0
-        && isReviewRefundable(order.reviewReason)
-        && order.payments.some((payment) => payment.status === 'paid' && payment.molliePaymentId),
+        && order.payments.some((payment) => (
+            payment.status === 'paid' && Boolean(payment.molliePaymentId) && isLateRefundOpen(order.reviewReason, payment.refundedCents)
+        )),
 });
 
 export const listAttention = async (prisma: PrismaClient, now: Date): Promise<AttentionList> => {

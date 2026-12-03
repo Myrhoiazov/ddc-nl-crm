@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { INVENTORY_TX_OPTIONS } from './hold.repository';
 
 // Ручная блокировка мест сеанса: менеджер снимает свободные места с продажи (гости организатора,
 // поломка кресла) и возвращает их обратно. Проданные и удерживаемые места не трогаются:
@@ -64,7 +65,9 @@ const blockInTransaction = async (tx: Tx, input: SeatBlockInput): Promise<number
 
 export const setSeatsBlocked = async (prisma: PrismaClient, input: SeatBlockInput): Promise<SeatBlockOutcome> => {
     try {
-        return { kind: 'done', seats: await prisma.$transaction((tx) => blockInTransaction(tx, input)) };
+        // Те же настройки транзакции, что у удержания и продажи мест: блокировка идёт по тем же строкам.
+        const seats = await prisma.$transaction((tx) => blockInTransaction(tx, input), INVENTORY_TX_OPTIONS);
+        return { kind: 'done', seats };
     } catch (error) {
         const reason = refusalOf(error);
         if (reason) return { kind: 'rejected', reason };

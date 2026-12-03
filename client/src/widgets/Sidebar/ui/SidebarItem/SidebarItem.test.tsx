@@ -1,9 +1,10 @@
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { userReducer } from '@/entities/User';
 import { $apiPrivate } from '@/shared/api/api';
+import { refreshSidebarBadges } from '@/shared/lib/sidebarBadge/sidebarBadge';
 import { SidebarItem } from './SidebarItem';
 import { SidebarItemType } from '../../model/types/sidebar';
 
@@ -101,5 +102,17 @@ test('shows no counter when nothing waits or the count cannot be loaded', async 
 
     await waitFor(() => expect(getSpy).toHaveBeenCalled());
     expect(screen.queryByLabelText(/Ждут решения/)).not.toBeInTheDocument();
+    getSpy.mockRestore();
+});
+
+test('the counter is read again when a page says something was resolved', async () => {
+    const getSpy = jest.spyOn($apiPrivate, 'get').mockResolvedValueOnce({ data: { count: 2 } }).mockResolvedValueOnce({ data: { count: 1 } });
+    renderItem({ badge: 'ticketingAttention' });
+    expect(await screen.findByText('2')).toBeInTheDocument();
+
+    act(() => refreshSidebarBadges());
+
+    expect(await screen.findByText('1')).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledTimes(2);
     getSpy.mockRestore();
 });

@@ -9,11 +9,14 @@ export interface ReportItem {
     categoryName: string;
     priceCents: number;
     ticket: { shortCode: string; status: string } | null;
+    // Возврат, в который попало место; COMPLETED — деньги действительно вернулись.
+    refund: { status: string } | null;
 }
 
 export interface ReportOrder {
     number: string;
     status: string;
+    reviewReason: string | null;
     buyerName: string;
     buyerEmail: string;
     buyerPhone: string | null;
@@ -57,7 +60,17 @@ export interface SalesReport {
 // Заказ на разборе в отчёт не входит: его деньги ещё не признаны выручкой.
 const PAID_ONCE = ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'];
 
-export const wasPaid = (order: { status: string }): boolean => PAID_ONCE.includes(order.status);
+// Поздняя оплата на занятые места — не продажа: мест и билетов у заказа не было, деньги возвращены.
+// После возврата такой заказ тоже REFUNDED, поэтому отличается по причине разбора.
+export const wasPaid = (order: { status: string; reviewReason: string | null }): boolean => (
+    PAID_ONCE.includes(order.status) && order.reviewReason !== 'LATE_PAYMENT'
+);
+
+const holdsTicket = (item: ReportItem): boolean => item.ticket?.status === 'VALID' || item.ticket?.status === 'USED';
+
+// В файл покупателей попадает и заказ на разборе, если по нему действуют билеты (например,
+// после chargeback): этих гостей ждут на входе.
+const isGuestOrder = (order: ReportOrder): boolean => wasPaid(order) || order.items.some(holdsTicket);
 
 const isSold = (item: ReportItem): boolean => item.status === 'ACTIVE';
 const isRefunded = (item: ReportItem): boolean => item.status === 'REFUNDED';
@@ -66,7 +79,9 @@ const sumPrices = (items: ReportItem[]): number => items.reduce((total, item) =>
 const categorySales = (name: string, items: ReportItem[]): CategorySales => {
     const sold = items.filter(isSold);
     const refunded = items.filter(isRefunded);
-    return { name, tickets: sold.length, revenueCents: sumPrices(sold), refundedTickets: refunded.length, refundedCents: sumPrices(refunded) };
+    // Билет аннулируется сразу, а деньги считаются возвращёнными только после подтверждения Mollie.
+    const settled = refunded.filter((item) => item.refund?.status === 'COMPLETED');
+    return { name, tickets: sold.length, revenueCents: sumPrices(sold), refundedTickets: refunded.length, refundedCents: sumPrices(settled) };
 };
 
 const salesByCategory = (items: ReportItem[]): CategorySales[] => {
@@ -128,8 +143,8 @@ const buyerRow = (order: ReportOrder, item: ReportItem): (string | number | null
     item.status, item.ticket?.shortCode ?? '', item.ticket?.status ?? '',
 ];
 
-// Одна строка — одно место оплаченного заказа: по такому списку сверяют гостей и возвраты.
+// Одна строка — одно место заказа с билетами или возвратом: по такому списку сверяют гостей и возвраты.
 export const buildBuyersCsv = (orders: ReportOrder[]): string => toCsv([
     CSV_HEADER,
-    ...orders.filter(wasPaid).flatMap((order) => order.items.map((item) => buyerRow(order, item))),
+    ...orders.filter(isGuestOrder).flatMap((order) => order.items.map((item) => buyerRow(order, item))),
 ]);

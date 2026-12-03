@@ -4,11 +4,11 @@ import { buildBuyersCsv, buildSalesReport, toCsv, type ReportItem, type ReportOr
 
 const item = (overrides: Partial<ReportItem> = {}): ReportItem => ({
     status: 'ACTIVE', sectionLabel: 'Balcony', rowLabel: '2', seatLabel: '9', categoryName: 'Standard', priceCents: 2500,
-    ticket: { shortCode: '1A0795DE', status: 'VALID' }, ...overrides,
+    ticket: { shortCode: '1A0795DE', status: 'VALID' }, refund: null, ...overrides,
 });
 
 const order = (overrides: Partial<ReportOrder> = {}): ReportOrder => ({
-    number: 'T-7K2M9QXA', status: 'PAID', buyerName: 'Anna de Vries', buyerEmail: 'anna@example.com', buyerPhone: null,
+    number: 'T-7K2M9QXA', status: 'PAID', reviewReason: null, buyerName: 'Anna de Vries', buyerEmail: 'anna@example.com', buyerPhone: null,
     totalCents: 5150, feeCents: 150, refundedCents: 0, paidAt: new Date('2026-12-01T10:05:00Z'), items: [item(), item({ seatLabel: '10' })], ...overrides,
 });
 
@@ -32,16 +32,45 @@ test('revenue is counted per category and the fee is shown inside what was paid'
 });
 
 test('a refund leaves the order in the report and takes its money out of the net', () => {
-    const partly = order({ status: 'PARTIALLY_REFUNDED', refundedCents: 2500, items: [item(), item({ status: 'REFUNDED' })] });
-    const whole = order({ status: 'REFUNDED', refundedCents: 5150, items: [item({ status: 'REFUNDED' }), item({ status: 'REFUNDED' })] });
+    const returned = item({ status: 'REFUNDED', refund: { status: 'COMPLETED' } });
+    const partly = order({ status: 'PARTIALLY_REFUNDED', refundedCents: 2500, items: [item(), returned] });
+    const whole = order({ status: 'REFUNDED', refundedCents: 5150, items: [returned, returned] });
     const report = buildSalesReport({}, [partly, whole]);
 
     assert.deepEqual(report.categories, [{ name: 'Standard', tickets: 1, revenueCents: 2500, refundedTickets: 3, refundedCents: 7500 }]);
     assert.deepEqual(report.totals, { orders: 2, tickets: 1, refundedTickets: 3, paidCents: 10300, feeCents: 300, refundedCents: 7650, netCents: 2650 });
 });
 
+test('a refund the provider has not confirmed voids the ticket but returns no money yet', () => {
+    const waiting = order({ items: [item(), item({ status: 'REFUNDED', refund: { status: 'FAILED' } })] });
+    const report = buildSalesReport({}, [waiting]);
+
+    assert.deepEqual(report.categories, [{ name: 'Standard', tickets: 1, revenueCents: 2500, refundedTickets: 1, refundedCents: 0 }]);
+    assert.equal(report.totals.refundedCents, 0);
+});
+
+test('a late payment for seats sold to someone else is not a sale, even after its money is returned', () => {
+    const late = order({ status: 'REFUNDED', reviewReason: 'LATE_PAYMENT', refundedCents: 5150, items: [
+        item({ status: 'REFUNDED', ticket: null, refund: { status: 'COMPLETED' } }),
+    ] });
+    const report = buildSalesReport({}, [order(), late]);
+
+    assert.deepEqual([report.totals.orders, report.totals.paidCents, report.totals.refundedCents, report.totals.refundedTickets], [1, 5150, 0, 0]);
+    assert.equal(buildBuyersCsv([order(), late]).split('\r\n').length, 3);
+});
+
+test('a guest whose order is under review but whose ticket still admits stays in the buyers file', () => {
+    const chargeback = order({ status: 'NEEDS_REVIEW', reviewReason: 'CHARGEBACK' });
+    const rows = buildBuyersCsv([chargeback]).split('\r\n');
+
+    assert.equal(rows.length, 3);
+    assert.equal(rows[1].includes('"NEEDS_REVIEW"'), true);
+    assert.equal(buildSalesReport({}, [chargeback]).totals.orders, 0);
+});
+
 test('orders that were never paid or wait for a manual decision are not sales', () => {
-    const others = ['PENDING_PAYMENT', 'EXPIRED', 'CANCELLED', 'NEEDS_REVIEW'].map((status) => order({ status }));
+    const unissued = [item({ ticket: null })];
+    const others = ['PENDING_PAYMENT', 'EXPIRED', 'CANCELLED', 'NEEDS_REVIEW'].map((status) => order({ status, items: unissued }));
     const report = buildSalesReport({}, others);
 
     assert.deepEqual([report.totals.orders, report.totals.paidCents, report.categories.length], [0, 0, 0]);
@@ -49,7 +78,7 @@ test('orders that were never paid or wait for a manual decision are not sales', 
 });
 
 test('the buyers file has one row per seat of every paid order', () => {
-    const csv = buildBuyersCsv([order({ buyerPhone: '+31612345678', items: [item(), item({ status: 'REFUNDED', seatLabel: '10', ticket: { shortCode: '2B0795DE', status: 'VOID' } })] })]);
+    const csv = buildBuyersCsv([order({ buyerPhone: '+31612345678', items: [item(), item({ status: 'REFUNDED', seatLabel: '10', ticket: { shortCode: '2B0795DE', status: 'VOID' }, refund: { status: 'COMPLETED' } })] })]);
     const [header, first, second] = csv.replace('﻿', '').split('\r\n');
 
     assert.equal(header.startsWith('"Order","Order status","Paid at","Buyer","Email","Phone"'), true);

@@ -41,7 +41,7 @@ const CategoryTable = memo(({ report }: { report: SalesReport }) => {
                     <th scope="col">{t('Билетов')}</th>
                     <th scope="col">{t('Выручка')}</th>
                     <th scope="col">{t('Возвращено билетов')}</th>
-                    <th scope="col">{t('Возвращено денег')}</th>
+                    <th scope="col">{t('Возвращено за билеты')}</th>
                 </tr>
             </thead>
             <tbody>

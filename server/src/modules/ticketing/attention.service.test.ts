@@ -32,6 +32,11 @@ test('a chargeback or an unverified payment is left to the Mollie dashboard', ()
     assert.equal(toReviewOrder(row({ payments: [] })).refundable, false);
 });
 
+test('a late payment already returned in the Mollie dashboard is not offered a second refund', () => {
+    assert.equal(toReviewOrder(row({ payments: [payment({ refundedCents: 5150 })] })).refundable, false);
+    assert.equal(toReviewOrder(row({ payments: [payment({ refundedCents: 100 })] })).refundable, false);
+});
+
 test('an order whose refund has started is not offered a second one', () => {
     const order = toReviewOrder(row({ refunds: [{ id: 1, status: 'FAILED' }] }));
     assert.equal(order.refundable, false);

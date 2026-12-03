@@ -100,6 +100,8 @@ export const SessionPanel = memo((props: SessionPanelProps) => {
     const blocking = useSeatSelection(session.id);
     // Список покупателей перечитывается, когда меняется число проданных мест.
     const soldSeatsKey = String(session.seats.filter((seat) => seat.status === 'SOLD').length);
+    // Отчёт считает места во всех состояниях: он перечитывается и после блокировки.
+    const seatStatesKey = session.seats.map((seat) => seat.status[0]).join('');
 
     return (
         <section className={s.card}>
@@ -125,7 +127,7 @@ export const SessionPanel = memo((props: SessionPanelProps) => {
             {hasInventory && <SeatBlockForm session={session} selection={blocking} onChanged={onRefresh} />}
             <SessionActions session={session} onPublish={onPublish} onChangeStatus={onChangeStatus} />
             {hasInventory && <SessionBuyers sessionId={session.id} currency={session.currency} refreshKey={soldSeatsKey} onChanged={onRefresh} />}
-            {hasInventory && <SessionSalesReport sessionId={session.id} refreshKey={soldSeatsKey} />}
+            {hasInventory && <SessionSalesReport sessionId={session.id} refreshKey={seatStatesKey} />}
             <SessionManage session={session} onEdit={onEdit} onDelete={onDelete} />
         </section>
     );

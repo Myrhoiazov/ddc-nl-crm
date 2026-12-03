@@ -333,3 +333,15 @@ test('a manager blocks free seats with a reason and puts them back on sale; sold
         { kind: 'rejected', reason: 'SESSION_NOT_FOUND' });
     assert.equal(items.length, 3);
 });
+
+test('a late payment already returned in the Mollie dashboard is not returned again from the CRM', { skip }, async () => {
+    const { orderId } = await payAfterSeatWasTaken();
+    await prisma.ticketPayment.updateMany({ where: { orderId }, data: { refundedCents: 7650 } });
+
+    const listed = (await listAttention(prisma, new Date())).orders.find((order) => order.id === orderId);
+    assert.deepEqual([listed?.refundable, listed?.payments[0].refundedCents], [false, 7650]);
+    assert.deepEqual(await requestRefund(deps, { orderId, itemIds: [], reason: 'Seats were sold to someone else', actorId: MANAGER }),
+        { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+    assert.equal(await prisma.ticketRefund.count({ where: { orderId } }), 0);
+    assert.deepEqual((await orderState(orderId)).items, ['ACTIVE', 'ACTIVE', 'ACTIVE']);
+});
