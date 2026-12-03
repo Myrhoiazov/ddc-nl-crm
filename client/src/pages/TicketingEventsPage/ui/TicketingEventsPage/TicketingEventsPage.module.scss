@@ -277,3 +277,12 @@
         font-weight: 600;
     }
 }
+
+.seatBlock {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    background: var(--sidebar-hover-bg-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+    gap: 10px;
+}

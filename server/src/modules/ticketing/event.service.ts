@@ -161,7 +161,7 @@ export const getSessionDetail = (prisma: PrismaClient, sessionId: number) => pri
         holdTtlSeconds: true,
         event: { select: { id: true, title: true } },
         prices: { select: { categoryId: true, priceCents: true } },
-        seats: { select: { seatId: true, status: true, priceCents: true }, orderBy: { seatId: 'asc' } },
+        seats: { select: { seatId: true, status: true, priceCents: true, blockReason: true }, orderBy: { seatId: 'asc' } },
         seatMap: {
             select: {
                 id: true,

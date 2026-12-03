@@ -14,6 +14,7 @@ import { expirePendingOrder } from './payment.repository';
 import { startPayment, syncPayment } from './payment.service';
 import type { PaymentConfig, TicketPaymentGateway } from './payment.types';
 import { requestRefund, retryRefund } from './refund.service';
+import { setSeatsBlocked } from './seat-block.service';
 import { exportSessionBuyers, getSessionSalesReport } from './sales-report.service';
 import { getPaidTicketBundle } from './ticket.service';
 import { createSeatMap, createVenue, getSeatMap, publishSeatMap } from './venue.service';
@@ -302,4 +303,33 @@ test('the sales report of a session counts seats, revenue and refunds; the buyer
     assert.equal(rows[3].includes('"REFUNDED"') && rows[3].includes('"VOID"'), true);
     assert.equal(await getSessionSalesReport(prisma, 2_000_000_000), null);
     assert.equal(await exportSessionBuyers(prisma, 2_000_000_000), null);
+});
+
+test('a manager blocks free seats with a reason and puts them back on sale; sold seats are never touched', { skip }, async () => {
+    const { sessionId, items } = await buyThreeSeats();
+    const seats = await prisma.ticketSessionSeat.findMany({ where: { sessionId }, orderBy: { seatId: 'asc' } });
+    const freeSeatId = seats[3].seatId;
+    const block = (seatIds: number[], blocked: boolean) => setSeatsBlocked(prisma, { sessionId, seatIds, blocked, reason: 'Guests of the organiser', actorId: MANAGER });
+
+    assert.deepEqual(await block([freeSeatId, freeSeatId], true), { kind: 'done', seats: 1 });
+    assert.deepEqual(await seatStatuses(sessionId), ['SOLD', 'SOLD', 'SOLD', 'BLOCKED']);
+    const blockedSeat = await prisma.ticketSessionSeat.findUniqueOrThrow({ where: { sessionId_seatId: { sessionId, seatId: freeSeatId } } });
+    assert.deepEqual([blockedSeat.blockReason, blockedSeat.version], ['Guests of the organiser', seats[3].version + 1]);
+    // Заблокированное место нельзя удержать с витрины.
+    const held = await createHold({ repository: createPrismaHoldRepository(prisma), tokenSecret: TOKEN_SECRET }, { sessionId, seatIds: [freeSeatId] });
+    assert.notEqual(held.kind, 'held');
+
+    // Проданное место вместе со свободным: не меняется ничего.
+    assert.deepEqual(await block([freeSeatId], true), { kind: 'rejected', reason: 'SEAT_NOT_FREE' });
+    assert.deepEqual(await block([seats[0].seatId], true), { kind: 'rejected', reason: 'SEAT_NOT_FREE' });
+    assert.deepEqual(await block([freeSeatId, seats[0].seatId], false), { kind: 'rejected', reason: 'SEAT_NOT_BLOCKED' });
+    assert.deepEqual(await seatStatuses(sessionId), ['SOLD', 'SOLD', 'SOLD', 'BLOCKED']);
+
+    assert.deepEqual(await block([freeSeatId], false), { kind: 'done', seats: 1 });
+    assert.deepEqual(await seatStatuses(sessionId), ['SOLD', 'SOLD', 'SOLD', 'AVAILABLE']);
+    const audit = await prisma.ticketAuditLog.findMany({ where: { entityType: 'session', entityId: sessionId }, orderBy: { id: 'asc' } });
+    assert.deepEqual(audit.map((entry) => [entry.action, entry.actorId]), [['SEATS_BLOCKED', MANAGER], ['SEATS_UNBLOCKED', MANAGER]]);
+    assert.deepEqual(await setSeatsBlocked(prisma, { sessionId: 2_000_000_000, seatIds: [1], blocked: true, reason: 'No session', actorId: MANAGER }),
+        { kind: 'rejected', reason: 'SESSION_NOT_FOUND' });
+    assert.equal(items.length, 3);
 });

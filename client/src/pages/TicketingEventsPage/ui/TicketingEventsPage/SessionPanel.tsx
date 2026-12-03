@@ -6,6 +6,7 @@ import { ConfirmButton } from '@/shared/ui/ConfirmButton';
 import { SessionBuyers } from './SessionBuyers';
 import { SessionEditForm } from './SessionEditForm';
 import { SessionSalesReport } from './SessionSalesReport';
+import { SeatBlockForm, useSeatSelection } from './SessionSeatBlocking';
 import s from './TicketingEventsPage.module.scss';
 import { SessionStatusBadge } from './SessionStatusBadge';
 import type { ManualSessionStatus, SessionChanges, SessionDetail } from './ticketingEventsApi';
@@ -96,6 +97,7 @@ export const SessionPanel = memo((props: SessionPanelProps) => {
         [session.seats],
     );
     const hasInventory = session.seats.length > 0;
+    const blocking = useSeatSelection(session.id);
     // Список покупателей перечитывается, когда меняется число проданных мест.
     const soldSeatsKey = String(session.seats.filter((seat) => seat.status === 'SOLD').length);
 
@@ -117,7 +119,10 @@ export const SessionPanel = memo((props: SessionPanelProps) => {
                 categories={session.seatMap.categories}
                 seats={session.seatMap.seats}
                 seatStates={hasInventory ? seatStates : undefined}
+                selectedSeatIds={blocking.isOn ? blocking.selected : undefined}
+                onSeatToggle={blocking.isOn ? blocking.toggle : undefined}
             />
+            {hasInventory && <SeatBlockForm session={session} selection={blocking} onChanged={onRefresh} />}
             <SessionActions session={session} onPublish={onPublish} onChangeStatus={onChangeStatus} />
             {hasInventory && <SessionBuyers sessionId={session.id} currency={session.currency} refreshKey={soldSeatsKey} onChanged={onRefresh} />}
             {hasInventory && <SessionSalesReport sessionId={session.id} refreshKey={soldSeatsKey} />}

@@ -37,6 +37,7 @@ import {
 import { mollieWebhookController } from './payment.controller';
 import { fakeCheckoutPageController, fakeCheckoutSettleController } from './payment.fake-checkout';
 import { requestRefundController, retryRefundController } from './refund.controller';
+import { blockSessionSeatsController } from './seat-block.controller';
 import { sessionBuyersCsvController, sessionSalesReportController } from './sales-report.controller';
 import { resendTicketsController } from './ticket-delivery.controller';
 import publicRouter from './public.routes';
@@ -72,6 +73,9 @@ router.post('/admin/events/:eventId/sessions', ...staff, asyncHandler(createSess
 router.get('/admin/sessions/:sessionId', ...staff, asyncHandler(getSessionController));
 router.post('/admin/sessions/:sessionId/publish', ...staff, asyncHandler(publishSessionController));
 router.post('/admin/sessions/:sessionId/status', ...staff, asyncHandler(changeSessionStatusController));
+
+// Ручная блокировка и разблокировка свободных мест сеанса, с причиной и записью в аудит.
+router.post('/admin/sessions/:sessionId/seats/block', ...staff, asyncHandler(blockSessionSeatsController));
 
 // Отчёт о продажах сеанса; файл с покупателями содержит имена, почту и телефоны.
 router.get('/admin/sessions/:sessionId/sales-report', ...staff, asyncHandler(sessionSalesReportController));

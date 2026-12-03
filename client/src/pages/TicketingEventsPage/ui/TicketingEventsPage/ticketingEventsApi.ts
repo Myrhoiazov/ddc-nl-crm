@@ -34,7 +34,7 @@ export interface SessionDetail {
     currency: string;
     event: { id: number; title: string };
     prices: { categoryId: number; priceCents: number }[];
-    seats: { seatId: number; status: SeatState; priceCents: number }[];
+    seats: { seatId: number; status: SeatState; priceCents: number; blockReason: string | null }[];
     seatMap: {
         id: number;
         name: string;
@@ -138,6 +138,18 @@ export const patchSession = async (sessionId: number, changes: SessionChanges) =
 
 export const deleteSession = async (sessionId: number) => {
     await $apiPrivate.delete(`${BASE}/sessions/${sessionId}`);
+};
+
+export interface SeatBlockRequest {
+    seatIds: number[];
+    // true — снять с продажи, false — вернуть в продажу.
+    blocked: boolean;
+    reason: string;
+}
+
+// Блокируются только свободные места; если хоть одно уже занято, сервер не меняет ничего.
+export const postSeatBlock = async (sessionId: number, request: SeatBlockRequest) => {
+    await $apiPrivate.post(`${BASE}/sessions/${sessionId}/seats/block`, request);
 };
 
 // Заказ и действия над ним живут в сущности TicketOrder; здесь — только список заказов сеанса.
