@@ -119,6 +119,11 @@ const renderDownload = (order: PublicOrder, screen: OrderScreen): HTMLElement =>
     return h('div', { class: 'order__pay' }, button, error);
 };
 
+// Письмо обещается, только когда сервер его действительно отправляет; иначе билеты нужно сохранить.
+const paidNote = (order: PublicOrder, messages: Messages): string => (
+    `${messages.orderPaid} ${order.ticketsByEmail ? messages.ticketsByEmail : messages.ticketsKeep}`
+);
+
 // Билеты подгружаются отдельным запросом; если он не удался, остаётся скачивание PDF и письмо.
 const renderPaid = (order: PublicOrder, screen: OrderScreen): HTMLElement => {
     const { messages, scope } = screen.context;
@@ -129,7 +134,7 @@ const renderPaid = (order: PublicOrder, screen: OrderScreen): HTMLElement => {
     return h(
         'div',
         { class: 'order__pay' },
-        h('p', { class: 'notice notice--success', attrs: { role: 'status' } }, messages.orderPaid),
+        h('p', { class: 'notice notice--success', attrs: { role: 'status' } }, paidNote(order, messages)),
         order.status === 'PARTIALLY_REFUNDED' && h('p', { class: 'order__status' }, messages.orderPartlyRefunded),
         h('h2', { class: 'cart__heading' }, messages.ticketsHeading),
         tickets,
@@ -159,12 +164,13 @@ const buildOrderView = (order: PublicOrder, screen: OrderScreen): HTMLElement =>
 );
 
 // Опрос остановился, а оплата так и не подтверждена: покупатель может обновить статус сам.
-const renderSlowConfirmation = (screen: OrderScreen): HTMLElement => {
+const renderSlowConfirmation = (order: PublicOrder, screen: OrderScreen): HTMLElement => {
     const { messages } = screen.context;
+    const note = order.ticketsByEmail ? `${messages.orderAwaitingSlow} ${messages.ticketsByEmail}` : messages.orderAwaitingSlow;
     return h(
         'div',
         { class: 'order__pay' },
-        h('p', { class: 'order__status', attrs: { role: 'status' } }, messages.orderAwaitingSlow),
+        h('p', { class: 'order__status', attrs: { role: 'status' } }, note),
         h('button', { class: 'button button--secondary', attrs: { type: 'button' }, onClick: () => { void loadOrder(screen); } }, messages.refreshStatus),
     );
 };
@@ -175,7 +181,7 @@ const watchOrder = (order: PublicOrder, screen: OrderScreen, attempt = 0) => {
     const { scope } = screen.context;
     const delay = statusPollDelay(attempt);
     if (delay === null) {
-        screen.container.querySelector('.order')?.append(renderSlowConfirmation(screen));
+        screen.container.querySelector('.order')?.append(renderSlowConfirmation(order, screen));
         return;
     }
     const timer = setTimeout(async () => {

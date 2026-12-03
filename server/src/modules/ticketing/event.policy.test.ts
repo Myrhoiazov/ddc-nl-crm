@@ -5,10 +5,14 @@ import { createEventSchema, createSessionSchema, sessionStatusSchema } from './e
 
 const STARTS_AT = new Date('2027-03-01T19:00:00.000Z');
 
-test('buildEventSlug keeps latin words and falls back for a cyrillic title', () => {
+test('buildEventSlug keeps latin words, writes cyrillic in latin letters and falls back when nothing is left', () => {
     assert.equal(buildEventSlug('Spring Gala 2027!', 'ab12'), 'spring-gala-2027-ab12');
-    assert.equal(buildEventSlug('Весенний концерт', 'ab12'), 'event-ab12');
+    assert.equal(buildEventSlug('Весенний концерт', 'ab12'), 'vesenniy-kontsert-ab12');
+    assert.equal(buildEventSlug('Демо-концерт DDC', 'ab12'), 'demo-kontsert-ddc-ab12');
+    assert.equal(buildEventSlug('Щедрий вечір: Її пісні', 'ab12'), 'shchedriy-vechir-yiyi-pisni-ab12');
+    assert.equal(buildEventSlug('Объявление', 'ab12'), 'obyavlenie-ab12');
     assert.equal(buildEventSlug('  --  ', 'ab12'), 'event-ab12');
+    assert.equal(buildEventSlug('日本', 'ab12'), 'event-ab12');
 });
 
 test('checkPriceCoverage requires exactly one price per category', () => {

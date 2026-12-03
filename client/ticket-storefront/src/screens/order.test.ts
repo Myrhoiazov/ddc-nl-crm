@@ -12,6 +12,7 @@ const order = (overrides: Partial<PublicOrder> = {}): PublicOrder => ({
     totalCents: 7000,
     currency: 'EUR',
     paymentDeadlineAt: '2027-03-01T10:20:00.000Z',
+    ticketsByEmail: true,
     checkoutUrl: 'https://pay.example/checkout/abc',
     items: [
         { seatId: 1, sectionLabel: '', rowLabel: '1', seatLabel: '1', categoryName: 'VIP', priceCents: 4500 },
@@ -98,7 +99,7 @@ test('the page learns about the payment by itself and then shows tickets with a 
     expect(container.querySelector('a.button')).not.toBeNull();
 
     await jest.advanceTimersByTimeAsync(3_000);
-    expect(container.querySelector('.notice--success')?.textContent).toBe('Payment received. Your tickets have also been sent to your email address.');
+    expect(container.querySelector('.notice--success')?.textContent).toBe('Payment received. Your tickets will also arrive by email.');
     expect(container.querySelector('a.button')).toBeNull();
     expect(container.querySelector('.order__sum--total')?.textContent).toBe('Paid€70.00');
     expect([...container.querySelectorAll('.cart__line')].map((line) => line.textContent)).toEqual([
@@ -142,7 +143,7 @@ test('polling has a limit and then offers a manual refresh', async () => {
     await jest.advanceTimersByTimeAsync(20 * 3_000 + 12 * 10_000 + 60_000);
 
     expect(callsTo(fetchMock, '/orders/current')).toHaveLength(33);
-    expect(container.textContent).toContain('Confirmation is taking longer than usual.');
+    expect(container.textContent).toContain('Confirmation is taking longer than usual. Your tickets will also arrive by email.');
     [...container.querySelectorAll('button')].find((item) => item.textContent === 'Refresh status')?.click();
     await jest.advanceTimersByTimeAsync(0);
     expect(callsTo(fetchMock, '/orders/current')).toHaveLength(34);
@@ -239,4 +240,14 @@ test('a paid order is not sent to payment again', async () => {
     await renderPayScreen(document.createElement('main'), context, TOKEN);
     expect(context.leaveTo).not.toHaveBeenCalled();
     expect(context.navigate).toHaveBeenCalledWith(`?step=order#order=${TOKEN}`, { replace: true });
+});
+
+test('when the server does not email tickets, the buyer is told to keep them instead of waiting for a letter', async () => {
+    const { container } = await show({
+        '/orders/current': [{ status: 200, body: { order: order({ status: 'PAID', checkoutUrl: null, ticketsByEmail: false }) } }],
+        '/orders/current/tickets': [{ status: 200, body: { tickets: [] } }],
+    });
+
+    expect(container.querySelector('.notice--success')?.textContent).toBe('Payment received. Download your tickets below and keep them.');
+    expect(container.textContent).not.toContain('email');
 });

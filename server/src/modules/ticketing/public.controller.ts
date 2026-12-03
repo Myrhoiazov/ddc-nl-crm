@@ -25,7 +25,9 @@ import { requestRecoveryDelivery } from './ticket-delivery.commands';
 import { readEmbedOrigins } from './storefront-static';
 import { createTicketPdf } from './ticket.pdf.service';
 import { getPaidTicketBundle } from './ticket.service';
-import { readPaymentConfig, readTermsUrl, readTicketTokenConfig, readTicketingConfig } from './ticketing.config';
+import {
+    isTicketEmailEnabled, readPaymentConfig, readTermsUrl, readTicketTokenConfig, readTicketingConfig,
+} from './ticketing.config';
 import type { HoldServiceDeps } from './ticketing.types';
 import { parsePositiveId } from './venue.schema';
 
@@ -126,13 +128,13 @@ export const checkoutController = async (req: Request, res: Response) => {
     const checkoutUrl = await startPayment({
         prisma, gateway: getTicketPaymentGateway(), config, ticketTokens: readTicketTokenConfig(),
     }, result.order.id);
-    return res.status(status).json({ order: { ...toPublicOrder(result.order), checkoutUrl }, orderToken: result.accessToken });
+    return res.status(status).json({ order: { ...toPublicOrder(result.order, new Date(), isTicketEmailEnabled()), checkoutUrl }, orderToken: result.accessToken });
 };
 
 export const getOrderController = async (req: Request, res: Response) => {
     const token = req.header(ORDER_TOKEN_HEADER)?.trim();
     const order = token ? await getOrderByAccessToken(orderDeps(), token) : null;
-    return order ? res.json({ order: toPublicOrder(order) }) : res.status(404).json({ message: 'Order not found' });
+    return order ? res.json({ order: toPublicOrder(order, new Date(), isTicketEmailEnabled()) }) : res.status(404).json({ message: 'Order not found' });
 };
 
 // Ответ не зависит от того, найден ли заказ: по нему нельзя перебирать номера и email.

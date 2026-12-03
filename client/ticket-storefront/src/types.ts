@@ -99,6 +99,8 @@ export interface PublicOrder {
     currency: string;
     paymentDeadlineAt: string;
     checkoutUrl: string | null;
+    // Сервер отправляет билеты письмом; иначе их остаётся только скачать.
+    ticketsByEmail: boolean;
     items: OrderItem[];
 }
 

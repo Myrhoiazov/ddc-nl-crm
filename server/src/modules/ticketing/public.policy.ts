@@ -122,7 +122,8 @@ const visibleCheckoutUrl = (order: OrderSummary, now: Date): string | null => (
 );
 
 // Наружу не уходят внутренний id заказа и ключ идемпотентности платежа.
-export const toPublicOrder = (order: OrderSummary, now: Date = new Date()) => ({
+// ticketsByEmail — включена ли отправка писем: витрина не обещает письмо, которого не будет.
+export const toPublicOrder = (order: OrderSummary, now: Date = new Date(), ticketsByEmail = false) => ({
     number: order.number,
     status: order.status,
     subtotalCents: order.subtotalCents,
@@ -131,6 +132,7 @@ export const toPublicOrder = (order: OrderSummary, now: Date = new Date()) => ({
     currency: order.currency,
     paymentDeadlineAt: order.paymentDeadlineAt,
     checkoutUrl: visibleCheckoutUrl(order, now),
+    ticketsByEmail,
     items: order.items,
 });
 

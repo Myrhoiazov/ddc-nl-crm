@@ -4,11 +4,21 @@ import type { ManualSessionStatus, SessionPriceInput } from './event.schema';
 
 const SLUG_MAX_LENGTH = 80;
 
-// Латиница и цифры из названия; кириллическое название даёт пустую основу — тогда «event».
-// Суффикс делает слаг уникальным и неугадываемым для черновиков.
+// Русские и украинские буквы пишутся латиницей, чтобы адрес события в шорткоде читался.
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+    а: 'a', б: 'b', в: 'v', г: 'g', ґ: 'g', д: 'd', е: 'e', ё: 'e', є: 'ye', ж: 'zh', з: 'z', и: 'i', і: 'i', ї: 'yi', й: 'y',
+    к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch',
+    ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+};
+
+const transliterate = (text: string): string => (
+    Array.from(text).map((letter) => CYRILLIC_TO_LATIN[letter] ?? letter).join('')
+);
+
+// Латиница и цифры из названия, кириллица — транслитом; если от названия ничего не осталось —
+// «event». Суффикс делает слаг уникальным и неугадываемым для черновиков.
 export const buildEventSlug = (title: string, suffix: string): string => {
-    const base = title
-        .toLowerCase()
+    const base = transliterate(title.toLowerCase())
         .normalize('NFKD')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')

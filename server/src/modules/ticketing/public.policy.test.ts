@@ -85,6 +85,13 @@ test('the public order hides its checkout URL at the payment deadline', () => {
     assert.equal('id' in view, false);
 });
 
+test('the order tells the storefront whether tickets are also emailed, and promises nothing by default', () => {
+    const order = { number: 'T-1', status: 'PAID', paymentDeadlineAt: NOW, items: [], payment: null } as unknown as OrderSummary;
+
+    assert.equal(toPublicOrder(order, NOW).ticketsByEmail, false);
+    assert.equal(toPublicOrder(order, NOW, true).ticketsByEmail, true);
+});
+
 test('rejections map to client errors, never to 5xx', () => {
     const statuses = [...Object.values(HOLD_REJECTION_STATUS), ...Object.values(ORDER_REJECTION_STATUS)];
 
