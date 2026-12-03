@@ -105,7 +105,7 @@ export const EventCard = memo((props: EventCardProps) => {
     const handleEdit = useCallback((changes: EventChanges) => onEditEvent(event.id, changes), [onEditEvent, event.id]);
 
     return (
-        <section className={s.card}>
+        <section className={s.card} aria-label={event.title}>
             <div className={s.cardHeader}>
                 <div>
                     <h2 className={s.cardTitle}>{event.title}</h2>

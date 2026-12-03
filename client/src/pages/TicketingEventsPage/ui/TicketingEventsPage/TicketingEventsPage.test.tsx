@@ -149,6 +149,24 @@ test('opens a draft session and opens the sale', async () => {
     expect(await screen.findByRole('button', { name: 'Поставить на паузу' })).toBeInTheDocument();
 });
 
+test('previews the stage position and blocked seats before opening sales', async () => {
+    const configuredSession: SessionDetail = {
+        ...session,
+        seatMap: {
+            ...session.seatMap,
+            canvas: { width: 160, height: 120, seatSize: 28, stageEdge: 'BOTTOM' },
+            seats: [{ ...session.seatMap.seats[0], isDefaultBlocked: true }],
+        },
+    };
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url.endsWith('/sessions/7') ? configuredSession : respond(url) }));
+
+    await openSessionPanel();
+
+    expect(screen.getByLabelText('VIP · 1-1 · заблокировано')).toBeInTheDocument();
+    const diagram = screen.getByRole('img', { name: 'Схема зала' });
+    expect(diagram.compareDocumentPosition(screen.getByText('Сцена'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 test('creates a session with prices converted to cents and only published seat maps offered', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Весенний концерт' });

@@ -51,6 +51,18 @@ test('createSeatMap reports a missing venue', { skip }, async () => {
     assert.deepEqual(await createSeatMap(prisma, 2_000_000_000, HALL_260), { kind: 'venue_not_found' });
 });
 
+test('createSeatMap reports duplicate seat labels using the database collation and rolls back', { skip }, async () => {
+    const venue = await createVenue(prisma, { name: 'Collation test hall' });
+    const result = await createSeatMap(prisma, venue.id, {
+        name: 'Custom seating',
+        categories: ['Standard'],
+        rows: [{ label: '0', categoryIndex: 0, slots: ['a', null, 'À'] }],
+    });
+
+    assert.deepEqual(result, { kind: 'duplicate_seat_labels' });
+    assert.deepEqual((await listVenues(prisma)).find((candidate) => candidate.id === venue.id)?.seatMaps, []);
+});
+
 test('publishSeatMap publishes a draft exactly once', { skip }, async () => {
     const { seatMapId } = await createHall();
 

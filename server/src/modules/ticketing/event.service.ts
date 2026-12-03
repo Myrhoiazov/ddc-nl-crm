@@ -172,7 +172,10 @@ export const getSessionDetail = (prisma: PrismaClient, sessionId: number) => pri
                 version: true,
                 canvas: true,
                 categories: { select: { id: true, code: true, name: true, colorSlot: true }, orderBy: { sortOrder: 'asc' } },
-                seats: { select: { id: true, categoryId: true, rowLabel: true, seatLabel: true, x: true, y: true }, orderBy: { id: 'asc' } },
+                seats: {
+                    select: { id: true, categoryId: true, rowLabel: true, seatLabel: true, x: true, y: true, isDefaultBlocked: true },
+                    orderBy: { id: 'asc' },
+                },
             },
         },
     },

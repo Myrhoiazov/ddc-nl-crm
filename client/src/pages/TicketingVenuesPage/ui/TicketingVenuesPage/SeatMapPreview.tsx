@@ -1,6 +1,6 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SeatMapCanvas, type SeatState } from '@/entities/TicketSeatMap';
+import { SeatMapCanvas } from '@/entities/TicketSeatMap';
 import { Button, ButtonTheme } from '@/shared/ui/Button';
 import { ConfirmButton } from '@/shared/ui/ConfirmButton';
 import { Input } from '@/shared/ui/Input';
@@ -9,14 +9,18 @@ import s from './TicketingVenuesPage.module.scss';
 import { SeatEditToolbar } from './SeatEditToolbar';
 import type { SeatChange, SeatMapDetail } from './ticketingVenuesApi';
 
-const blockedSeatStates = (seatMap: SeatMapDetail): Record<number, SeatState> => (
-    Object.fromEntries(seatMap.seats.filter((seat) => seat.isDefaultBlocked).map((seat) => [seat.id, 'BLOCKED']))
-);
-
 const toggleSeat = (selected: ReadonlySet<number>, seatId: number): ReadonlySet<number> => {
     const next = new Set(selected);
     if (!next.delete(seatId)) next.add(seatId);
     return next;
+};
+
+const toggleRow = (selected: ReadonlySet<number>, seatIds: number[]): ReadonlySet<number> => {
+    if (seatIds.every((id) => selected.has(id))) {
+        const row = new Set(seatIds);
+        return new Set([...selected].filter((id) => !row.has(id)));
+    }
+    return new Set([...selected, ...seatIds]);
 };
 
 const SeatMapHeader = memo(({ seatMap }: { seatMap: SeatMapDetail }) => {
@@ -102,9 +106,9 @@ export const SeatMapPreview = memo((props: SeatMapPreviewProps) => {
     const { seatMap, onPublish, onClone, onChangeSeats, onRename, onDelete } = props;
     const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
     const isDraft = seatMap.status === 'DRAFT';
-    const seatStates = useMemo(() => blockedSeatStates(seatMap), [seatMap]);
     const clearSelection = useCallback(() => setSelected(new Set()), []);
     const handleToggle = useCallback((seatId: number) => setSelected((current) => toggleSeat(current, seatId)), []);
+    const handleToggleRow = useCallback((seatIds: number[]) => setSelected((current) => toggleRow(current, seatIds)), []);
 
     const handleApply = useCallback(async (change: SeatChange) => {
         const saved = await onChangeSeats(seatMap.id, Array.from(selected), change);
@@ -118,9 +122,9 @@ export const SeatMapPreview = memo((props: SeatMapPreviewProps) => {
                 canvas={seatMap.canvas}
                 categories={seatMap.categories}
                 seats={seatMap.seats}
-                seatStates={seatStates}
                 selectedSeatIds={isDraft ? selected : undefined}
                 onSeatToggle={isDraft ? handleToggle : undefined}
+                onRowToggle={isDraft ? handleToggleRow : undefined}
             />
             {isDraft && (
                 <SeatEditToolbar

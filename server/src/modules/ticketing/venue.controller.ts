@@ -34,6 +34,7 @@ export const createSeatMapController = async (req: Request, res: Response) => {
 
     const result = await createSeatMap(prisma, venueId, parsed.data as CreateSeatMapInput);
     if (result.kind === 'venue_not_found') return res.status(404).json({ message: 'Venue not found' });
+    if (result.kind === 'duplicate_seat_labels') return res.status(409).json({ message: 'Seat labels must be unique within a row' });
 
     return res.status(201).json(await getSeatMap(prisma, result.seatMapId));
 };

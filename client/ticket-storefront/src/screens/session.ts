@@ -218,7 +218,7 @@ const buildScreen = (session: PublicSession, context: ScreenContext): SessionScr
     );
     const screen: SessionScreen = {
         context, state, geometry,
-        map: createSeatMap({ session, geometry, mapLabel: context.messages.mapLabel, labelFor }),
+        map: createSeatMap({ session, geometry, mapLabel: context.messages.mapLabel, stageLabel: context.messages.mapStage, labelFor }),
         list: createSeatList({ session, messages: context.messages, labelFor, onChoose: (seatId) => chooseSeat(screen, seatId) }),
         notice: h('p', { class: 'notice', attrs: { role: 'status' } }),
         announcer: h('p', { class: 'visually-hidden', attrs: { role: 'status' } }),

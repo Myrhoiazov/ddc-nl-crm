@@ -23,6 +23,7 @@ export const en: Messages = {
     sessionMissingText: 'This performance does not exist or is no longer available.',
     sessionSalesClosed: 'Ticket sales for this performance are closed.',
     mapLabel: 'Seating plan',
+    mapStage: 'Stage',
     mapHint: 'Pinch or use the + and − buttons to zoom; drag to move.',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',

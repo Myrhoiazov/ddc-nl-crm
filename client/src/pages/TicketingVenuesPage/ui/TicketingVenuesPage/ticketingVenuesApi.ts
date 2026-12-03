@@ -1,4 +1,4 @@
-import type { SeatCanvasSize, SeatCategory, SeatPosition } from '@/entities/TicketSeatMap';
+import type { SeatCanvasSize, SeatCategory, SeatPosition, StageEdge } from '@/entities/TicketSeatMap';
 import { $apiPrivate } from '@/shared/api/api';
 
 export type SeatMapStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
@@ -45,10 +45,20 @@ export interface NewVenue {
     city?: string;
 }
 
-export interface NewSeatMap {
+interface SeatMapHeader {
     name: string;
-    blocks: SeatBlock[];
+    stageEdge?: StageEdge;
 }
+
+export interface ManualSeatRow {
+    label: string;
+    categoryIndex: number;
+    slots: (string | null)[];
+}
+
+export type NewSeatMap = SeatMapHeader & (
+    { blocks: SeatBlock[] } | { categories: string[]; rows: ManualSeatRow[] }
+);
 
 // Правка выбранных мест черновика: хотя бы одно из двух изменений.
 export interface SeatChange {

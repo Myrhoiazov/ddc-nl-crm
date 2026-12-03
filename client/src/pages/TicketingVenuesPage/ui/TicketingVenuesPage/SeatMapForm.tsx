@@ -1,20 +1,19 @@
 import { FormEvent, memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { StageEdge } from '@/entities/TicketSeatMap';
 import { Button, ButtonTheme } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
+import { Select } from '@/shared/ui/Select';
 import s from './TicketingVenuesPage.module.scss';
+import { ManualSeatMapFields } from './ManualSeatMapFields';
+import { countManualSeats, emptyManualLayout, isValidManualLayout, MAX_MAP_CATEGORIES, parseManualLayout } from './manualSeatLayout';
 import type { NewSeatMap, SeatBlock } from './ticketingVenuesApi';
 
-const MAX_BLOCKS = 8;
 const emptyBlock = (): SeatBlock => ({ categoryName: '', rows: 1, seatsPerRow: 10 });
 
 const toCount = (value: string) => Math.max(1, Math.min(100, Math.floor(Number(value)) || 1));
 
 const countSeats = (blocks: SeatBlock[]) => blocks.reduce((total, block) => total + block.rows * block.seatsPerRow, 0);
-
-const isComplete = (name: string, blocks: SeatBlock[]) => (
-    Boolean(name.trim()) && blocks.every((block) => block.categoryName.trim())
-);
 
 interface SeatBlockRowProps {
     block: SeatBlock;
@@ -54,33 +53,22 @@ const SeatBlockRow = memo(({ block, index, canRemove, onChange, onRemove }: Seat
     );
 });
 
-interface SeatMapFormProps {
-    onSubmit: (seatMap: NewSeatMap) => Promise<boolean>;
+interface BlockFieldsProps {
+    blocks: SeatBlock[];
+    onChange: (blocks: SeatBlock[]) => void;
 }
 
-export const SeatMapForm = memo(({ onSubmit }: SeatMapFormProps) => {
+const BlockFields = memo(({ blocks, onChange }: BlockFieldsProps) => {
     const { t } = useTranslation();
-    const [name, setName] = useState('');
-    const [blocks, setBlocks] = useState<SeatBlock[]>([emptyBlock()]);
-    const [isSaving, setIsSaving] = useState(false);
-
     const changeBlock = useCallback((index: number, patch: Partial<SeatBlock>) => {
-        setBlocks((current) => current.map((block, i) => (i === index ? { ...block, ...patch } : block)));
-    }, []);
+        onChange(blocks.map((block, i) => (i === index ? { ...block, ...patch } : block)));
+    }, [blocks, onChange]);
     const removeBlock = useCallback((index: number) => {
-        setBlocks((current) => current.filter((_, i) => i !== index));
-    }, []);
-
-    const handleSubmit = useCallback(async (event: FormEvent) => {
-        event.preventDefault();
-        setIsSaving(true);
-        await onSubmit({ name, blocks });
-        setIsSaving(false);
-    }, [onSubmit, name, blocks]);
+        onChange(blocks.filter((_, i) => i !== index));
+    }, [blocks, onChange]);
 
     return (
-        <form className={s.seatMapForm} onSubmit={handleSubmit}>
-            <Input label={t('Название схемы')} value={name} onChange={setName} fullWidth />
+        <div className={s.layoutFields}>
             {blocks.map((block, index) => (
                 <SeatBlockRow
                     key={index}
@@ -91,12 +79,93 @@ export const SeatMapForm = memo(({ onSubmit }: SeatMapFormProps) => {
                     onRemove={removeBlock}
                 />
             ))}
-            <div className={s.formActions}>
-                <Button disabled={blocks.length >= MAX_BLOCKS} onClick={() => setBlocks((current) => [...current, emptyBlock()])}>
+            <div className={s.layoutActions}>
+                <Button disabled={blocks.length >= MAX_MAP_CATEGORIES} onClick={() => onChange([...blocks, emptyBlock()])}>
                     {t('Добавить категорию')}
                 </Button>
-                <span className={s.muted}>{t('Всего мест: {{count}}', { count: countSeats(blocks) })}</span>
-                <Button type="submit" theme={ButtonTheme.BACKGROUND} disabled={isSaving || !isComplete(name, blocks)}>
+            </div>
+        </div>
+    );
+});
+
+interface SeatMapOptionsProps {
+    stageEdge: StageEdge;
+    onStageChange: (stageEdge: StageEdge) => void;
+    isManual: boolean;
+    onModeChange: (manual: boolean) => void;
+}
+
+const SeatMapOptions = memo(({ stageEdge, onStageChange, isManual, onModeChange }: SeatMapOptionsProps) => {
+    const { t } = useTranslation();
+
+    return (
+        <div className={s.formActions}>
+            <div className={s.layoutActions} role="group" aria-label={t('Способ создания схемы')}>
+                <Button
+                    theme={!isManual ? ButtonTheme.BACKGROUND : undefined}
+                    aria-pressed={!isManual}
+                    onClick={() => onModeChange(false)}
+                >
+                    {t('По категориям')}
+                </Button>
+                <Button
+                    theme={isManual ? ButtonTheme.BACKGROUND : undefined}
+                    aria-pressed={isManual}
+                    onClick={() => onModeChange(true)}
+                >
+                    {t('По рядам')}
+                </Button>
+            </div>
+            <label>
+                <Select
+                    label={t('Положение сцены')}
+                    value={stageEdge}
+                    onChange={onStageChange}
+                    options={[{ value: 'TOP', content: t('Сверху') }, { value: 'BOTTOM', content: t('Снизу') }]}
+                />
+            </label>
+        </div>
+    );
+});
+
+interface SeatMapFormProps {
+    onSubmit: (seatMap: NewSeatMap) => Promise<boolean>;
+}
+
+export const SeatMapForm = memo(({ onSubmit }: SeatMapFormProps) => {
+    const { t } = useTranslation();
+    const [name, setName] = useState('');
+    const [blocks, setBlocks] = useState<SeatBlock[]>([emptyBlock()]);
+    const [manualInput, setManualInput] = useState(emptyManualLayout);
+    const [isManual, setManual] = useState(false);
+    const [stageEdge, setStageEdge] = useState<StageEdge>('TOP');
+    const [isSaving, setSaving] = useState(false);
+    const manual = parseManualLayout(manualInput);
+    const seatCount = isManual ? countManualSeats(manual) : countSeats(blocks);
+    const isComplete = isManual ? isValidManualLayout(manual) : blocks.every((block) => block.categoryName.trim());
+
+    const handleSubmit = async (event: FormEvent) => {
+        event.preventDefault();
+        if (!isComplete || !name.trim()) return;
+        const layout = isManual ? manual : { blocks };
+        setSaving(true);
+        try {
+            await onSubmit({ name, stageEdge, ...layout });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <form className={s.seatMapForm} onSubmit={handleSubmit}>
+            <Input label={t('Название схемы')} value={name} onChange={setName} maxLength={120} fullWidth />
+            <SeatMapOptions stageEdge={stageEdge} onStageChange={setStageEdge} isManual={isManual} onModeChange={setManual} />
+            {isManual
+                ? <ManualSeatMapFields layout={manualInput} onChange={setManualInput} />
+                : <BlockFields blocks={blocks} onChange={setBlocks} />}
+            <div className={s.formActions}>
+                <span className={s.muted}>{t('Всего мест: {{count}}', { count: seatCount })}</span>
+                <Button type="submit" theme={ButtonTheme.BACKGROUND} disabled={isSaving || !name.trim() || !isComplete}>
                     {t('Создать схему')}
                 </Button>
             </div>

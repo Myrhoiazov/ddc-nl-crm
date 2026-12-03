@@ -25,6 +25,7 @@ export const uk: Messages = {
     sessionMissingText: 'Такого сеансу немає або він більше недоступний.',
     sessionSalesClosed: 'Продаж квитків на цей сеанс закрито.',
     mapLabel: 'Схема залу',
+    mapStage: 'Сцена',
     mapHint: 'Збільшуйте двома пальцями або кнопками + і −; перетягуйте, щоб зсунути.',
     zoomIn: 'Збільшити',
     zoomOut: 'Зменшити',

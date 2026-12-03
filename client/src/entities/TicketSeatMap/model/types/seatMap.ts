@@ -20,6 +20,9 @@ export interface SeatCanvasSize {
     width: number;
     height: number;
     seatSize: number;
+    stageEdge?: StageEdge;
 }
+
+export type StageEdge = 'TOP' | 'BOTTOM';
 
 export type SeatState = 'AVAILABLE' | 'HELD' | 'SOLD' | 'BLOCKED';

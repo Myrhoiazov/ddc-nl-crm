@@ -71,7 +71,7 @@ const openSeatMapPreview = async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Театр' });
     fireEvent.click(screen.getByRole('button', { name: 'Большой зал' }));
-    await screen.findByRole('img', { name: 'Схема зала' });
+    await screen.findByRole('group', { name: 'Схема зала' });
 };
 
 test('lists venues with their seat maps', async () => {
@@ -87,12 +87,51 @@ test('opens a seat map preview and publishes the draft', async () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Большой зал' }));
-    expect(await screen.findByRole('img', { name: 'Схема зала' })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: 'Схема зала' })).toBeInTheDocument();
     expect(getMock).toHaveBeenCalledWith('/ticketing/admin/seat-maps/9');
 
     fireEvent.click(screen.getByRole('button', { name: 'Опубликовать схему' }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/ticketing/admin/seat-maps/9/publish'));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Опубликовать схему' })).not.toBeInTheDocument());
+});
+
+test('blocks a complete numbered row from the draft preview', async () => {
+    postMock.mockResolvedValue({ data: seatMap });
+    await openSeatMapPreview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Выбрать ряд 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Заблокировать' }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/ticketing/admin/seat-maps/9/seats', {
+        seatIds: [1, 2],
+        isDefaultBlocked: true,
+    }));
+});
+
+test('shows the stage below the numbered seats for a bottom-stage map', async () => {
+    const bottomMap = { ...seatMap, canvas: { ...seatMap.canvas, stageEdge: 'BOTTOM' } };
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url.endsWith('/venues') ? { items: [venue] } : bottomMap }));
+
+    await openSeatMapPreview();
+
+    const diagram = screen.getByRole('group', { name: 'Схема зала' });
+    expect(screen.getByText('2', { selector: 'text' })).toBeInTheDocument();
+    expect(diagram.compareDocumentPosition(screen.getByText('Сцена'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+test('fits long labels inside the map while keeping their complete names available', async () => {
+    const longLabels = {
+        ...seatMap,
+        seats: [{ ...seatMap.seats[0], rowLabel: 'Верхний балкон', seatLabel: 'Левый сектор 12' }],
+    };
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url.endsWith('/venues') ? { items: [venue] } : longLabels }));
+
+    await openSeatMapPreview();
+
+    expect(screen.getByRole('button', { name: 'Выбрать ряд Верхний балкон' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'VIP · Верхний балкон-Левый сектор 12' })).toBeInTheDocument();
+    expect(screen.getByText('Вер…', { selector: 'text' })).toBeInTheDocument();
+    expect(screen.getByText('Лев…', { selector: 'text' })).toBeInTheDocument();
 });
 
 test('blocks the seats selected on a draft seat map', async () => {
@@ -210,7 +249,7 @@ test('deleting a seat map closes its preview', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Да, удалить' }));
 
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('/ticketing/admin/seat-maps/9'));
-    await waitFor(() => expect(screen.queryByRole('img', { name: 'Схема зала' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Схема зала' })).not.toBeInTheDocument());
 });
 
 test('a seat map that sessions use cannot be deleted and the reason is shown', async () => {
@@ -221,5 +260,5 @@ test('a seat map that sessions use cannot be deleted and the reason is shown', a
     fireEvent.click(screen.getByRole('button', { name: 'Да, удалить' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('По этой схеме уже созданы сеансы');
-    expect(screen.getByRole('img', { name: 'Схема зала' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Схема зала' })).toBeInTheDocument();
 });

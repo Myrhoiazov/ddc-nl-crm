@@ -22,7 +22,7 @@ export const SeatEditToolbar = memo(({ selectedCount, categories, onApply, onCle
         <div className={s.seatToolbar}>
             <span className={s.muted} role="status">
                 {isEmpty
-                    ? t('Нажмите на места на схеме, чтобы сменить их категорию или закрыть для продажи.')
+                    ? t('Нажмите на места или номер ряда, чтобы сменить категорию или закрыть места для продажи.')
                     : t('Выбрано мест: {{count}}', { count: selectedCount })}
             </span>
             <div className={s.seatToolbarActions}>

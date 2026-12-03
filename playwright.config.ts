@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const e2eDatabaseUrl = 'mysql://ddc_e2e:ddc_e2e_password@127.0.0.1:13306/ddc_e2e';
+const apiPort = process.env.DDC_E2E_API_PORT ?? '18081';
+const apiOrigin = `http://127.0.0.1:${apiPort}`;
 const serverEnvironment = {
     MODE: 'development',
     NODE_ENV: 'test',
-    PORT: '18081',
+    PORT: apiPort,
     DATABASE_URL: e2eDatabaseUrl,
     CLIENT_URL: 'http://127.0.0.1:13001',
     COOKIE_NAME: 'ddc_e2e_session',
@@ -16,7 +18,7 @@ const serverEnvironment = {
     // auth.telegram.oidc-client.ts. Never set outside this E2E config.
     TELEGRAM_OIDC_CLIENT_ID: 'e2e-telegram-client-id',
     TELEGRAM_OIDC_CLIENT_SECRET: 'e2e-telegram-client-secret',
-    TELEGRAM_OIDC_REDIRECT_URI: 'http://127.0.0.1:18081/api/v1/auth/telegram/callback',
+    TELEGRAM_OIDC_REDIRECT_URI: `${apiOrigin}/api/v1/auth/telegram/callback`,
     TELEGRAM_OIDC_TEST_MODE: 'true',
     // Ticketing: sales are open and Mollie is replaced by the in-process fake gateway (only
     // reachable with MODE=development, see isFakePaymentEnabled). The storefront is served by
@@ -25,7 +27,7 @@ const serverEnvironment = {
     TICKETING_SALES_ENABLED: 'true',
     TICKETING_FAKE_PAYMENTS: 'true',
     TICKETING_TOKEN_SECRET: 'e2e-only-ticketing-token-secret-0000',
-    PUBLIC_SITE_URL: 'http://127.0.0.1:18081',
+    PUBLIC_SITE_URL: apiOrigin,
     TURNSTILE_SITE_KEY: '',
     TURNSTILE_SECRET_KEY: '',
 };
@@ -71,7 +73,7 @@ export default defineConfig({
     webServer: [
         {
             command: 'npm --prefix server start',
-            url: 'http://127.0.0.1:18081/api/v1/health',
+            url: `${apiOrigin}/api/v1/health`,
             reuseExistingServer: false,
             env: serverEnvironment,
         },
@@ -79,7 +81,7 @@ export default defineConfig({
             command: 'npm --prefix client run start:e2e',
             url: 'http://127.0.0.1:13001',
             reuseExistingServer: false,
-            env: { CLIENT_API_URL: 'http://127.0.0.1:18081', E2E: 'true' },
+            env: { CLIENT_API_URL: apiOrigin, E2E: 'true' },
         },
     ],
 });

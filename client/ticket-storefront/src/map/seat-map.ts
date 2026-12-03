@@ -1,6 +1,7 @@
 import { svg } from '../dom';
 import type { PublicSeat, PublicSession } from '../types';
 import { seatStateOf, type SeatState } from './labels';
+import { buildRowNumbers, buildSeatNumber, buildStage } from './map-decorations';
 import type { CanvasSize, View } from './viewport';
 
 // SVG-карта зала. Места создаются один раз; обновление занятости и выбора меняет только
@@ -27,6 +28,7 @@ export interface SeatMapOptions {
     session: PublicSession;
     geometry: MapGeometry;
     mapLabel: string;
+    stageLabel: string;
     labelFor: (seat: PublicSeat, state: SeatState) => string;
 }
 
@@ -42,14 +44,17 @@ export const colorSlotClass = (colorSlot: number): string => `slot-${((Math.max(
 
 // Крест и галочка дублируют цвет: занятое и выбранное место различимы без него.
 const buildSeatNode = (seat: PublicSeat, size: number, slotClass: string): SVGGElement => {
-    const inset = size * 0.28;
-    const far = size - inset;
-    const cross = `M${seat.x + inset} ${seat.y + inset}L${seat.x + far} ${seat.y + far}M${seat.x + far} ${seat.y + inset}L${seat.x + inset} ${seat.y + far}`;
-    const check = `M${seat.x + inset} ${seat.y + size * 0.52}L${seat.x + size * 0.44} ${seat.y + far}L${seat.x + far} ${seat.y + inset}`;
+    const left = seat.x + size * 0.38;
+    const right = seat.x + size * 0.62;
+    const top = seat.y + size * 0.63;
+    const bottom = seat.y + size * 0.85;
+    const cross = `M${left} ${top}L${right} ${bottom}M${right} ${top}L${left} ${bottom}`;
+    const check = `M${left} ${seat.y + size * 0.74}L${seat.x + size * 0.48} ${bottom}L${right} ${top}`;
     return svg(
         'g',
         { class: `seat ${slotClass}`, 'data-seat-id': seat.id, role: 'button', tabindex: -1 },
         svg('rect', { class: 'seat__box', x: seat.x, y: seat.y, width: size, height: size, rx: size * 0.22 }),
+        buildSeatNumber(seat, size),
         svg('path', { class: 'seat__cross', d: cross }),
         svg('path', { class: 'seat__check', d: check }),
     );
@@ -63,7 +68,7 @@ const applySeatState = (node: SVGGElement, state: SeatState, label: string) => {
     node.setAttribute('aria-disabled', String(state === 'taken'));
 };
 
-export const createSeatMap = ({ session, geometry, mapLabel, labelFor }: SeatMapOptions): SeatMap => {
+export const createSeatMap = ({ session, geometry, mapLabel, stageLabel, labelFor }: SeatMapOptions): SeatMap => {
     const slotByCategory = new Map(session.categories.map((category) => [category.id, colorSlotClass(category.colorSlot)]));
     const nodes = new Map(session.seats.map((seat) => (
         [seat.id, buildSeatNode(seat, geometry.seatSize, slotByCategory.get(seat.categoryId) ?? 'slot-1')] as const
@@ -71,6 +76,8 @@ export const createSeatMap = ({ session, geometry, mapLabel, labelFor }: SeatMap
     const element = svg(
         'svg',
         { class: 'seat-map', role: 'group', 'aria-label': mapLabel, viewBox: `0 0 ${geometry.width} ${geometry.height}` },
+        buildStage(session.canvas, stageLabel),
+        ...buildRowNumbers(session.seats, geometry.seatSize),
         ...nodes.values(),
     );
     // Ширина ограничена так, чтобы карта не была выше 70% экрана и сохраняла пропорции схемы:

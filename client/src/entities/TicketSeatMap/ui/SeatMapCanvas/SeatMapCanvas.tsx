@@ -2,6 +2,8 @@ import { CSSProperties, KeyboardEvent, memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { classNames } from '@/shared/lib/classNames/classNames';
 import cls from './SeatMapCanvas.module.scss';
+import { SeatMapLabel } from './SeatMapLabel';
+import { SeatMapRowLabels } from './SeatMapRowLabels';
 import type { SeatCanvasSize, SeatCategory, SeatPosition, SeatState } from '../../model/types/seatMap';
 
 const DEFAULT_CANVAS: SeatCanvasSize = { width: 800, height: 400, seatSize: 28 };
@@ -62,19 +64,28 @@ const SeatShape = memo((props: SeatShapeProps) => {
     const label = [category?.name, `${seat.rowLabel}-${seat.seatLabel}`, stateLabel].filter(Boolean).join(' · ');
 
     return (
-        <rect
-            className={classNames(cls.seat, { [cls.interactive]: Boolean(onToggle) }, [STATE_CLASS[state]])}
-            x={seat.x}
-            y={seat.y}
-            width={size}
-            height={size}
-            rx={6}
-            style={seatStyle(state, isSelected, category?.colorSlot)}
-            aria-label={label}
-            {...toggleProps(seat.id, isSelected, onToggle)}
-        >
-            <title>{label}</title>
-        </rect>
+        <>
+            <rect
+                className={classNames(cls.seat, { [cls.interactive]: Boolean(onToggle) }, [STATE_CLASS[state]])}
+                x={seat.x}
+                y={seat.y}
+                width={size}
+                height={size}
+                rx={6}
+                style={seatStyle(state, isSelected, category?.colorSlot)}
+                aria-label={label}
+                {...toggleProps(seat.id, isSelected, onToggle)}
+            >
+                <title>{label}</title>
+            </rect>
+            <SeatMapLabel
+                className={classNames(cls.seatNumber, { [cls.soldNumber]: state === 'SOLD' })}
+                label={seat.seatLabel}
+                x={seat.x + size / 2}
+                y={seat.y + size / 2}
+                ariaHidden
+            />
+        </>
     );
 });
 
@@ -100,15 +111,16 @@ interface SeatMapCanvasProps {
     canvas: SeatCanvasSize | null;
     categories: SeatCategory[];
     seats: SeatPosition[];
-    // Состояния мест сеанса; без них все места рисуются свободными (просмотр схемы).
+    // В сеансе приоритет у инвентаря, а на черновике видны блокировки схемы.
     seatStates?: Record<number, SeatState>;
     // Режим выбора мест: клик по месту переключает его в выделении.
     selectedSeatIds?: ReadonlySet<number>;
     onSeatToggle?: (seatId: number) => void;
+    onRowToggle?: (seatIds: number[]) => void;
 }
 
-export const SeatMapCanvas = memo((props: SeatMapCanvasProps) => {
-    const { className, canvas, categories, seats, seatStates, selectedSeatIds, onSeatToggle } = props;
+const SeatDiagram = memo((props: Omit<SeatMapCanvasProps, 'className'>) => {
+    const { canvas, categories, seats, seatStates, selectedSeatIds, onSeatToggle, onRowToggle } = props;
     const { t } = useTranslation();
     const size = canvas ?? DEFAULT_CANVAS;
     const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
@@ -120,24 +132,47 @@ export const SeatMapCanvas = memo((props: SeatMapCanvasProps) => {
     };
 
     return (
+        <svg
+            className={cls.svg}
+            viewBox={`0 0 ${size.width} ${size.height}`}
+            width={size.width}
+            role={onSeatToggle ? 'group' : 'img'}
+            aria-label={t('Схема зала')}
+        >
+            <SeatMapRowLabels seats={seats} seatSize={size.seatSize} selectedSeatIds={selectedSeatIds} onToggle={onRowToggle} />
+            {seats.map((seat) => {
+                const state = seatStates?.[seat.id] ?? (seat.isDefaultBlocked ? 'BLOCKED' : undefined);
+                return (
+                    <SeatShape
+                        key={seat.id}
+                        seat={seat}
+                        size={size.seatSize}
+                        category={categoryById.get(seat.categoryId)}
+                        state={state}
+                        stateLabel={state && stateLabels[state]}
+                        isSelected={selectedSeatIds?.has(seat.id)}
+                        onToggle={onSeatToggle}
+                    />
+                );
+            })}
+        </svg>
+    );
+});
+
+export const SeatMapCanvas = memo(({ className, ...diagram }: SeatMapCanvasProps) => {
+    const { t } = useTranslation();
+    const stage = <div className={cls.stage}>{t('Сцена')}</div>;
+    const stageBelow = diagram.canvas?.stageEdge === 'BOTTOM';
+
+    return (
         <div className={classNames(cls.SeatMapCanvas, {}, [className])}>
-            <SeatMapLegend categories={categories} seats={seats} />
+            <SeatMapLegend categories={diagram.categories} seats={diagram.seats} />
             <div className={cls.scroll}>
-                <div className={cls.stage}>{t('Сцена')}</div>
-                <svg className={cls.svg} viewBox={`0 0 ${size.width} ${size.height}`} width={size.width} role="img" aria-label={t('Схема зала')}>
-                    {seats.map((seat) => (
-                        <SeatShape
-                            key={seat.id}
-                            seat={seat}
-                            size={size.seatSize}
-                            category={categoryById.get(seat.categoryId)}
-                            state={seatStates?.[seat.id]}
-                            stateLabel={seatStates?.[seat.id] && stateLabels[seatStates[seat.id]]}
-                            isSelected={selectedSeatIds?.has(seat.id)}
-                            onToggle={onSeatToggle}
-                        />
-                    ))}
-                </svg>
+                <div className={cls.mapContent}>
+                    {!stageBelow && stage}
+                    <SeatDiagram {...diagram} />
+                    {stageBelow && stage}
+                </div>
             </div>
         </div>
     );

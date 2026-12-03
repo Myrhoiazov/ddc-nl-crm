@@ -191,9 +191,23 @@ staff resend and check-in are still planned — see `docs/ticketing/IMPLEMENTATI
   map, priced by category. Seats marked blocked on the map start as `BLOCKED`. Running it again
   changes nothing.
 
-- **Row generator**: a seat map is created from blocks — category name, number of rows, seats
-  per row. Rows are numbered continuously across blocks, shorter rows are centred, and each block
-  becomes a category with its own palette slot (`seat-map.generator.ts`).
+- **Layout creation**: staff can generate a map from blocks or enter rows in their physical order,
+  with each chair's real number. An empty position keeps its spacing and has no seat record or
+  inventory. Use empty positions for aisles and technical areas. A numbered chair or a whole row
+  can be blocked in the draft and starts unavailable when a session opens. Staff can release a
+  blocked chair for a specific session using the existing session controls.
+- **Stage position**: the selected edge is stored in the versioned map's `canvas`. Staff see it in
+  the session preview before opening sales. Buyers see it on the seat map for the same version.
+  For example, the OBA Theater plan fits 260 chairs across rows 12 through 0, with five central
+  gaps in each of rows 7 and 8 and the stage below row 0.
+
+In **Билеты → Залы → Новая схема зала → По рядам**, enter rows from the top of the drawing
+to the bottom. Enter chair labels from left to right, separated by commas. For example,
+`2, 4, -, -, 3, 1` keeps two empty positions between the wings. Choose **Снизу** for a stage
+below the last row. After creating the draft, click a row number to select its chairs and use
+**Заблокировать** to exclude them from sales while keeping their numbers. Publish the layout,
+then create a session in **Билеты → События**, set category prices, review the diagram and open
+sales. Existing layouts without an explicit stage edge retain their earlier display behavior.
 - **Draft editing**: on a `DRAFT` seat map a set of seats can be moved to another category of the
   same map and/or marked blocked by default. The change is all-or-nothing — a seat or category of
   another map rejects it — and runs under a row lock on the seat map, so it cannot land after a

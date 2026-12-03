@@ -23,14 +23,19 @@
 }
 
 .scroll {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
     padding: 16px;
     border: 1px solid var(--card-border-redesigned);
     border-radius: var(--radius-md-redesigned);
-    gap: 8px;
     overflow-x: auto;
+}
+
+.mapContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: fit-content;
+    min-width: 100%;
+    gap: 8px;
 }
 
 .stage {
@@ -53,6 +58,39 @@
 
 .seat {
     stroke-width: 1.5;
+}
+
+.seatNumber,
+.rowNumber {
+    font-size: 11px;
+    font-weight: 600;
+    fill: var(--sidebar-text-hover-redesigned);
+}
+
+.seatNumber {
+    pointer-events: none;
+}
+
+.soldNumber {
+    fill: var(--sidebar-bg-redesigned);
+}
+
+.rowToggle {
+    cursor: pointer;
+
+    rect {
+        fill: var(--sidebar-hover-bg-redesigned);
+    }
+
+    &[aria-pressed='true'] rect {
+        fill: var(--primary-soft-bg-redesigned);
+        stroke: var(--primary-redesigned);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--primary-redesigned);
+        outline-offset: 2px;
+    }
 }
 
 .interactive {

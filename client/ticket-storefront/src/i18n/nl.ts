@@ -24,6 +24,7 @@ export const nl = {
     sessionMissingText: 'Deze voorstelling bestaat niet of is niet meer beschikbaar.',
     sessionSalesClosed: 'De kaartverkoop voor deze voorstelling is gesloten.',
     mapLabel: 'Zaalplattegrond',
+    mapStage: 'Podium',
     mapHint: 'Zoom met twee vingers of met de knoppen + en −; sleep om te verschuiven.',
     zoomIn: 'Inzoomen',
     zoomOut: 'Uitzoomen',

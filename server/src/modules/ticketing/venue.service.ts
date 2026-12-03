@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient, TicketSeatMapStatus } from '@prisma/client';
-import { generateSeatMap, type GeneratedSeatMap } from './seat-map.generator';
+import { generateCustomSeatMap, generateSeatMap, type GeneratedSeatMap } from './seat-map.generator';
 import type { CreateSeatMapInput, CreateVenueInput } from './venue.schema';
 
 // Площадки и версии схем зала. Опубликованная версия неизменяема
@@ -71,7 +71,13 @@ export const persistSeatMap = async (
 
 export type CreateSeatMapResult =
     | { kind: 'created'; seatMapId: number }
-    | { kind: 'venue_not_found' };
+    | { kind: 'venue_not_found' }
+    | { kind: 'duplicate_seat_labels' };
+
+const isSeatLabelCollision = (error: unknown): boolean => {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return false;
+    return /seat_label|seatLabel/.test(JSON.stringify(error.meta?.target ?? ''));
+};
 
 // Два одновременных создания получат одинаковый номер версии; уникальный индекс
 // (venue_id, version) отклонит второе, и клиент повторит запрос.
@@ -83,9 +89,17 @@ export const createSeatMap = async (
     const venue = await prisma.ticketVenue.findUnique({ where: { id: venueId }, select: { id: true } });
     if (!venue) return { kind: 'venue_not_found' };
 
-    const generated = generateSeatMap(input.blocks);
-    const seatMapId = await prisma.$transaction((tx) => persistSeatMap(tx, { venueId, name: input.name }, generated));
-    return { kind: 'created', seatMapId };
+    const generated = 'blocks' in input
+        ? generateSeatMap(input.blocks, input.stageEdge)
+        : generateCustomSeatMap(input, input.stageEdge);
+
+    try {
+        const seatMapId = await prisma.$transaction((tx) => persistSeatMap(tx, { venueId, name: input.name }, generated));
+        return { kind: 'created', seatMapId };
+    } catch (error) {
+        if (isSeatLabelCollision(error)) return { kind: 'duplicate_seat_labels' };
+        throw error;
+    }
 };
 
 export const getSeatMap = (prisma: PrismaClient, seatMapId: number) => prisma.ticketSeatMap.findUnique({

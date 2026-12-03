@@ -45,6 +45,13 @@ export interface PublicSeat {
     status: 'AVAILABLE' | 'TAKEN';
 }
 
+export interface PublicCanvas {
+    width: number;
+    height: number;
+    seatSize: number;
+    stageEdge?: 'TOP' | 'BOTTOM';
+}
+
 export interface PublicSession {
     id: number;
     eventTitle: string;
@@ -56,7 +63,7 @@ export interface PublicSession {
     currency: string;
     maxSeatsPerOrder: number;
     holdTtlSeconds: number;
-    canvas: { width: number; height: number; seatSize: number } | null;
+    canvas: PublicCanvas | null;
     categories: PublicCategory[];
     seats: PublicSeat[];
 }

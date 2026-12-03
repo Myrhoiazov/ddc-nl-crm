@@ -1,6 +1,7 @@
 import { PrismaClient, UserRole } from '@prisma/client';
 import { hashPassword } from '../src/modules/auth/auth.password.service';
 import { createEvent, createSession, publishSession } from '../src/modules/ticketing/event.service';
+import { updateSeats } from '../src/modules/ticketing/seat-map-edit.service';
 import { createSeatMap, createVenue, getSeatMap, publishSeatMap } from '../src/modules/ticketing/venue.service';
 
 const prisma = new PrismaClient();
@@ -8,14 +9,25 @@ const prisma = new PrismaClient();
 const DAY_MS = 86_400_000;
 const TICKET_PRICE_CENTS = 2500;
 
-// Зал на десять мест с опубликованной схемой: его хватает на покупку, возврат и проход.
 const seedTicketHall = async () => {
     const venue = await createVenue(prisma, { name: 'E2E Hall' });
-    const created = await createSeatMap(prisma, venue.id, { name: 'Main hall', blocks: [{ categoryName: 'Standard', rows: 2, seatsPerRow: 5 }] });
+    const created = await createSeatMap(prisma, venue.id, {
+        name: 'Main hall',
+        categories: ['Standard'],
+        rows: [
+            { label: '1', categoryIndex: 0, slots: ['1', '2', '3', '4', '5'] },
+            { label: '0', categoryIndex: 0, slots: ['2', '4', null, '3', '1'] },
+        ],
+        stageEdge: 'BOTTOM',
+    });
     if (created.kind !== 'created') throw new Error('E2E seat map was not created');
-    await publishSeatMap(prisma, created.seatMapId);
     const seatMap = await getSeatMap(prisma, created.seatMapId);
     if (!seatMap) throw new Error('E2E seat map was not found');
+    const blockedSeat = seatMap.seats.find((seat) => seat.rowLabel === '0' && seat.seatLabel === '4');
+    if (!blockedSeat) throw new Error('E2E seat to block was not found');
+    const blocked = await updateSeats(prisma, seatMap.id, { seatIds: [blockedSeat.id], isDefaultBlocked: true });
+    if (blocked.kind !== 'updated') throw new Error('E2E seat was not blocked');
+    await publishSeatMap(prisma, seatMap.id);
     return { seatMapId: created.seatMapId, categoryId: seatMap.categories[0].id };
 };
 
