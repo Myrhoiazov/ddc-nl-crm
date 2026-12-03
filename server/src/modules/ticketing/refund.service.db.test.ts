@@ -14,6 +14,7 @@ import { expirePendingOrder } from './payment.repository';
 import { startPayment, syncPayment } from './payment.service';
 import type { PaymentConfig, TicketPaymentGateway } from './payment.types';
 import { requestRefund, retryRefund } from './refund.service';
+import { exportSessionBuyers, getSessionSalesReport } from './sales-report.service';
 import { getPaidTicketBundle } from './ticket.service';
 import { createSeatMap, createVenue, getSeatMap, publishSeatMap } from './venue.service';
 
@@ -280,4 +281,25 @@ test('an order card tells the whole story of the order without ticket secrets', 
     const serialized = JSON.stringify(card);
     for (const secret of ['accessTokenHash', 'codeHash', 'tokenNonce', 'refundKey']) assert.equal(serialized.includes(secret), false, secret);
     assert.equal(await getOrderCard(prisma, 2_000_000_000), null);
+});
+
+test('the sales report of a session counts seats, revenue and refunds; the buyers file lists every seat', { skip }, async () => {
+    const { orderId, sessionId, items } = await buyThreeSeats();
+    await requestRefund(deps, { orderId, itemIds: [items[2].id], reason: 'Guest cannot come', actorId: MANAGER });
+
+    const report = await getSessionSalesReport(prisma, sessionId);
+
+    assert.deepEqual(report?.seats, { AVAILABLE: 2, HELD: 0, SOLD: 2, BLOCKED: 0 });
+    assert.deepEqual(report?.categories, [{ name: 'Standard', tickets: 2, revenueCents: 5000, refundedTickets: 1, refundedCents: 2500 }]);
+    assert.deepEqual(report?.totals, { orders: 1, tickets: 2, refundedTickets: 1, paidCents: 7650, feeCents: 150, refundedCents: 2500, netCents: 5150 });
+    assert.equal(report?.session.event.title, 'Refund concert');
+
+    const exported = await exportSessionBuyers(prisma, sessionId);
+    assert.match(exported?.fileName ?? '', /^buyers-[a-z0-9-]+-\d{4}-\d{2}-\d{2}\.csv$/);
+    const rows = (exported?.csv ?? '').split('\r\n');
+    assert.equal(rows.length, 4);
+    assert.equal(rows[1].includes('"Anna de Vries","anna@example.com"'), true);
+    assert.equal(rows[3].includes('"REFUNDED"') && rows[3].includes('"VOID"'), true);
+    assert.equal(await getSessionSalesReport(prisma, 2_000_000_000), null);
+    assert.equal(await exportSessionBuyers(prisma, 2_000_000_000), null);
 });

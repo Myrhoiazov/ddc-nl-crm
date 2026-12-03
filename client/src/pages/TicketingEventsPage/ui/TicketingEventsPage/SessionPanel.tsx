@@ -5,6 +5,7 @@ import { Button, ButtonTheme } from '@/shared/ui/Button';
 import { ConfirmButton } from '@/shared/ui/ConfirmButton';
 import { SessionBuyers } from './SessionBuyers';
 import { SessionEditForm } from './SessionEditForm';
+import { SessionSalesReport } from './SessionSalesReport';
 import s from './TicketingEventsPage.module.scss';
 import { SessionStatusBadge } from './SessionStatusBadge';
 import type { ManualSessionStatus, SessionChanges, SessionDetail } from './ticketingEventsApi';
@@ -119,6 +120,7 @@ export const SessionPanel = memo((props: SessionPanelProps) => {
             />
             <SessionActions session={session} onPublish={onPublish} onChangeStatus={onChangeStatus} />
             {hasInventory && <SessionBuyers sessionId={session.id} currency={session.currency} refreshKey={soldSeatsKey} onChanged={onRefresh} />}
+            {hasInventory && <SessionSalesReport sessionId={session.id} refreshKey={soldSeatsKey} />}
             <SessionManage session={session} onEdit={onEdit} onDelete={onDelete} />
         </section>
     );

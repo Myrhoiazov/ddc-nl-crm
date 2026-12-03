@@ -37,12 +37,15 @@ import {
 import { mollieWebhookController } from './payment.controller';
 import { fakeCheckoutPageController, fakeCheckoutSettleController } from './payment.fake-checkout';
 import { requestRefundController, retryRefundController } from './refund.controller';
+import { sessionBuyersCsvController, sessionSalesReportController } from './sales-report.controller';
 import { resendTicketsController } from './ticket-delivery.controller';
 import publicRouter from './public.routes';
 
 // Административный API Ticketing: сессия + CSRF (общая middleware) + явная роль на каждом маршруте.
 const router = express.Router();
 const staff = [asyncHandler(isToken), requireRole(UserRole.ADMIN, UserRole.MANAGER)];
+// Выгрузки с персональными данными покупателей — только администратору.
+const adminOnly = [asyncHandler(isToken), requireRole(UserRole.ADMIN)];
 
 router.get('/admin/venues', ...staff, asyncHandler(listVenuesController));
 router.post('/admin/venues', ...staff, asyncHandler(createVenueController));
@@ -69,6 +72,10 @@ router.post('/admin/events/:eventId/sessions', ...staff, asyncHandler(createSess
 router.get('/admin/sessions/:sessionId', ...staff, asyncHandler(getSessionController));
 router.post('/admin/sessions/:sessionId/publish', ...staff, asyncHandler(publishSessionController));
 router.post('/admin/sessions/:sessionId/status', ...staff, asyncHandler(changeSessionStatusController));
+
+// Отчёт о продажах сеанса; файл с покупателями содержит имена, почту и телефоны.
+router.get('/admin/sessions/:sessionId/sales-report', ...staff, asyncHandler(sessionSalesReportController));
+router.get('/admin/sessions/:sessionId/buyers.csv', ...adminOnly, asyncHandler(sessionBuyersCsvController));
 
 // Поиск заказа по номеру, email, имени или коду билета и карточка заказа с историей.
 router.get('/admin/orders', ...staff, asyncHandler(searchOrdersController));

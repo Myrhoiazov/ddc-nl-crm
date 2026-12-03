@@ -224,3 +224,56 @@
     gap: 12px;
     list-style: none;
 }
+
+.report {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.reportActions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.reportFacts {
+    display: grid;
+    margin: 0;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 4px 14px;
+    grid-template-columns: auto 1fr;
+
+    dt {
+        color: var(--sidebar-text-redesigned);
+    }
+
+    dd {
+        margin: 0;
+    }
+}
+
+.reportTable {
+    width: 100%;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    border-collapse: collapse;
+
+    th,
+    td {
+        padding: 6px 10px;
+        text-align: left;
+        border-bottom: 1px solid var(--card-border-redesigned);
+    }
+
+    thead th {
+        font-weight: 500;
+        color: var(--sidebar-text-redesigned);
+    }
+
+    tbody th {
+        font-weight: 600;
+    }
+}
