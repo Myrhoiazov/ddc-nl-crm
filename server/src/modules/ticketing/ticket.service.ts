@@ -81,6 +81,7 @@ interface PaidOrderForBundle {
     number: string;
     locale: string;
     buyerName: string;
+    buyerEmail: string;
     status: TicketOrderStatus;
     eventSnapshot: Prisma.JsonValue;
     // Картинка берётся у события, а не из снимка заказа: смена дизайна меняет и уже купленные билеты.
@@ -101,7 +102,7 @@ const toPaidTicketBundle = (order: PaidOrderForBundle | null, secret: string): T
     const tickets = restoreTickets(secret, stored);
     if (!tickets) return null;
     return {
-        orderNumber: order.number, locale: order.locale, buyerName: order.buyerName,
+        orderNumber: order.number, locale: order.locale, buyerName: order.buyerName, buyerEmail: order.buyerEmail,
         ticketImagePath: ticketImagePath(order.session.event.ticketImageFile), event, tickets,
     };
 };
@@ -117,6 +118,7 @@ const loadPaidTicketBundle = async (
             number: true,
             locale: true,
             buyerName: true,
+            buyerEmail: true,
             status: true,
             eventSnapshot: true,
             session: { select: { event: { select: { ticketImageFile: true } } } },

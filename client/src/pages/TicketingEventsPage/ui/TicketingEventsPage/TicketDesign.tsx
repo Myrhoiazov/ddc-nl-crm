@@ -8,14 +8,14 @@ import {
     deleteTicketImage, fetchTicketPreviewUrl, postTicketImage, TICKET_IMAGE_ACCEPT, TICKET_IMAGE_MAX_BYTES,
 } from './ticketDesignApi';
 
-// Дизайн билета события: картинка необязательна. На билете она всегда квадрат 200×200.
+// Дизайн билета события: картинка необязательна. На билете она — квадрат во всю ширину листа.
 
 const useDesignErrorText = () => {
     const { t } = useTranslation();
     return useCallback((reason: string | null): string => {
         const texts: Record<string, string> = {
             NOT_SQUARE: t('Картинка должна быть квадратной.'),
-            TOO_SMALL: t('Картинка слишком маленькая: нужно не меньше 200×200 пикселей.'),
+            TOO_SMALL: t('Картинка слишком маленькая: нужно не меньше 600×600 пикселей.'),
             TOO_MANY_PIXELS: t('Картинка слишком большая: не больше 6000×6000 пикселей.'),
             NOT_AN_IMAGE: t('Нужен файл PNG или JPEG.'),
             TOO_LARGE: t('Файл больше 5 МБ.'),
@@ -101,7 +101,7 @@ export const TicketDesign = memo((props: TicketDesignProps) => {
         <section className={s.ticketDesign} aria-label={t('Дизайн билета')}>
             <strong>{hasImage ? t('Билет с картинкой') : t('Билет без картинки')}</strong>
             <span className={s.muted}>
-                {t('Картинка необязательна. Нужна квадратная, PNG или JPEG, не меньше 200×200 пикселей и не больше 5 МБ; на билете она занимает квадрат 200×200. Смена картинки меняет и уже купленные билеты.')}
+                {t('Картинка необязательна. Нужна квадратная, PNG или JPEG, не меньше 600×600 пикселей (лучше 1600×1600) и не больше 5 МБ; на билете она занимает квадрат во всю ширину листа. Смена картинки меняет и уже купленные билеты.')}
             </span>
             <input ref={input} type="file" accept={TICKET_IMAGE_ACCEPT} hidden aria-label={t('Файл картинки билета')} onChange={handleFile} />
             {error && <span className={s.error} role="alert">{error}</span>}

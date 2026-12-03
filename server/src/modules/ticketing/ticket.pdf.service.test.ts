@@ -12,6 +12,7 @@ import type { TicketBundle } from './ticket.types';
 const bundle: TicketBundle = {
     orderNumber: 'DDC-2027-0001',
     buyerName: 'Anna de Vries',
+    buyerEmail: 'anna@example.com',
     event: {
         title: 'Spring Gala',
         startsAt: '2027-03-01T20:00:00.000Z',
@@ -51,8 +52,9 @@ test('a ticket PDF renders a QR containing only the opaque ticket token', async 
     const pdf = await collectPdf(await createTicketPdf(bundle));
 
     assert.deepEqual(encoded, [bundle.tickets[0].token]);
+    // Имя и почта напечатаны на билете текстом; в QR — только токен.
+    assert.equal(encoded.some((text) => text.includes('anna') || text.includes('Anna')), false);
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-    assert.equal(pdf.includes(Buffer.from('anna@example.com')), false);
 });
 
 test('every ticket language has all its texts and formats the date for the venue', () => {
@@ -75,19 +77,19 @@ test('a ticket PDF is produced in each order language', async () => {
 
 const countPages = (pdf: Buffer): number => (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
 
-test('every ticket gets its own page in a phone-sized format', async () => {
+test('every ticket gets its own A4 page', async () => {
     const second = { ...bundle.tickets[0], token: 'v1.SecondTicket', seat: { ...bundle.tickets[0].seat, seatLabel: '3' } };
     const pdf = await collectPdf(await createTicketPdf({ ...bundle, tickets: [bundle.tickets[0], second, second] }));
 
     assert.equal(countPages(pdf), 3);
-    assert.equal(pdf.toString('latin1').includes('/MediaBox [0 0 360 640]'), true);
+    assert.equal(pdf.toString('latin1').includes('/MediaBox [0 0 595.28 841.89]'), true);
 });
 
 test('the event picture is put on the ticket when the event has one, and a missing file does not break the ticket', async (t) => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ticket-image-'));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
     const imagePath = path.join(directory, 'picture.png');
-    await fs.writeFile(imagePath, await new Jimp({ width: 400, height: 400, color: 0xd6336cff }).getBuffer('image/png'));
+    await fs.writeFile(imagePath, await new Jimp({ width: 800, height: 800, color: 0xd6336cff }).getBuffer('image/png'));
     const imagesIn = (pdf: Buffer): number => (pdf.toString('latin1').match(/\/Subtype \/Image/g) ?? []).length;
 
     const plain = await collectPdf(await createTicketPdf(bundle));

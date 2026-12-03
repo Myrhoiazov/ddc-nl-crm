@@ -21,7 +21,7 @@ export interface TicketMessages {
     pdfShowCode: string;
     // Подпись короткого кода: его вводят вручную, если QR не читается.
     pdfCode: string;
-    pdfBuyer: string;
+    pdfOrderInfo: string;
 }
 
 const MESSAGES: Record<TicketLocale, TicketMessages> = {
@@ -43,7 +43,7 @@ const MESSAGES: Record<TicketLocale, TicketMessages> = {
         pdfTicketOf: (number, total) => `Ticket ${number} van ${total}`,
         pdfShowCode: 'Laat deze code zien bij de ingang',
         pdfCode: 'Code',
-        pdfBuyer: 'Koper',
+        pdfOrderInfo: 'Bestelgegevens',
     },
     en: {
         intlTag: 'en-GB',
@@ -63,7 +63,7 @@ const MESSAGES: Record<TicketLocale, TicketMessages> = {
         pdfTicketOf: (number, total) => `Ticket ${number} of ${total}`,
         pdfShowCode: 'Show this code at the entrance',
         pdfCode: 'Code',
-        pdfBuyer: 'Buyer',
+        pdfOrderInfo: 'Order details',
     },
     ru: {
         intlTag: 'ru-RU',
@@ -83,7 +83,7 @@ const MESSAGES: Record<TicketLocale, TicketMessages> = {
         pdfTicketOf: (number, total) => `Билет ${number} из ${total}`,
         pdfShowCode: 'Покажите этот код на входе',
         pdfCode: 'Код',
-        pdfBuyer: 'Покупатель',
+        pdfOrderInfo: 'Информация о заказе',
     },
     uk: {
         intlTag: 'uk-UA',
@@ -103,7 +103,7 @@ const MESSAGES: Record<TicketLocale, TicketMessages> = {
         pdfTicketOf: (number, total) => `Квиток ${number} з ${total}`,
         pdfShowCode: 'Покажіть цей код на вході',
         pdfCode: 'Код',
-        pdfBuyer: 'Покупець',
+        pdfOrderInfo: 'Інформація про замовлення',
     },
 };
 

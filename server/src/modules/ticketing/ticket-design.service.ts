@@ -26,6 +26,7 @@ export const buildTicketPreview = async (prisma: PrismaClient, eventId: number, 
         orderNumber: 'T-EXAMPLE1',
         locale: 'ru',
         buyerName: 'Имя покупателя',
+        buyerEmail: 'buyer@example.com',
         ticketImagePath: ticketImagePath(event.ticketImageFile),
         event: {
             title: event.title,

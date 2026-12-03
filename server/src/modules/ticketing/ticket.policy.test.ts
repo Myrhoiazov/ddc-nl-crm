@@ -1,3 +1,4 @@
+import { toPublicTicketBundle, type TicketBundle } from './ticket.types';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildTicketToken, hashTicketToken, restoreTicketToken, shortCodeFromToken } from './ticket.policy';
@@ -40,4 +41,17 @@ test('a stored ticket restores its token only with the original secret and nonce
     assert.equal(restoreTicketToken('c'.repeat(32), stored), null);
     assert.equal(restoreTicketToken(secret, { ...stored, nonce: '0'.repeat(32) }), null);
     assert.equal(restoreTicketToken(secret, { ...stored, codeHash: 'f'.repeat(64) }), null);
+});
+
+test('the buyer-facing ticket list carries nothing that is only needed to build the PDF', () => {
+    const bundle: TicketBundle = {
+        orderNumber: 'T-1', locale: 'nl', buyerName: 'Anna de Vries', buyerEmail: 'anna@example.com',
+        ticketImagePath: '/app/private-uploads/ticket-images/picture.png',
+        event: { title: 'Gala', startsAt: '2027-03-01T19:00:00.000Z', doorsAt: null, venueName: 'Hall', venueAddress: null, venueCity: null, seatMapName: 'Main' },
+        tickets: [],
+    };
+    const publicJson = JSON.stringify(toPublicTicketBundle(bundle));
+
+    assert.deepEqual(Object.keys(toPublicTicketBundle(bundle)).sort(), ['event', 'locale', 'orderNumber', 'tickets']);
+    for (const hidden of ['private-uploads', 'anna@example.com', 'Anna de Vries']) assert.equal(publicJson.includes(hidden), false, hidden);
 });

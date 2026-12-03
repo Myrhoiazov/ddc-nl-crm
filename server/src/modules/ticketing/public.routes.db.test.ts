@@ -183,6 +183,8 @@ test('a paid buyer lists tickets without hashes, short codes or internal ids', {
     assert.equal(text.includes('shortCode'), false);
     assert.equal(text.includes('"id"'), false);
     assert.equal(text.includes('anna@example.com'), false);
+    // Данные для сборки PDF — путь к картинке на диске и покупатель — в ответ не попадают.
+    assert.deepEqual(Object.keys(body).sort(), ['event', 'locale', 'orderNumber', 'tickets']);
 
     // Независимая проверка: токен из ответа должен восстановить ровно тот хеш, что лежит в БД.
     const stored = await prisma.ticket.findMany({

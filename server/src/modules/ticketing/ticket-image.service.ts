@@ -5,16 +5,16 @@ import type { PrismaClient } from '@prisma/client';
 import { Jimp } from 'jimp';
 import { ROOT_DIR } from '../../common/utils/paths';
 
-// Картинка для билета события. На билете она всегда квадрат 200×200, поэтому принимается только
-// квадратная картинка. Файл лежит в закрытом каталоге: он виден только внутри PDF билета.
+// Картинка для билета события. На билете она всегда квадрат во всю ширину листа, поэтому
+// принимается только квадратная картинка. Файл лежит в закрытом каталоге: он виден только внутри PDF билета.
 
 export const TICKET_IMAGES_DIR = path.resolve(ROOT_DIR, 'private-uploads/ticket-images');
 export const TICKET_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
-// Сторона квадрата на билете, в пунктах PDF.
-export const TICKET_IMAGE_SIDE = 200;
-// Хранится с запасом по чёткости для экранов телефонов и печати; больше — только лишний вес PDF.
-const STORED_SIDE = 800;
+// Наименьшая сторона в пикселях: меньшая картинка на листе A4 выйдет размытой.
+export const TICKET_IMAGE_MIN_SIDE = 600;
+// Хранится с запасом по чёткости для печати; больше — только лишний вес PDF.
+const STORED_SIDE = 1600;
 // Больше этой стороны файл не декодируется вовсе: сжатая картинка в несколько мегабайт может
 // заявить десятки тысяч пикселей и при распаковке занять гигабайты памяти сервера.
 export const TICKET_IMAGE_MAX_SIDE = 6000;
@@ -28,7 +28,7 @@ export type TicketImageRejection =
     // Не PNG и не JPEG, либо файл повреждён.
     | 'NOT_AN_IMAGE'
     | 'NOT_SQUARE'
-    // Меньше 200×200: на билете картинка была бы растянута.
+    // Меньше 600×600: на билете картинка была бы размытой.
     | 'TOO_SMALL'
     // Больше 6000×6000 пикселей.
     | 'TOO_MANY_PIXELS';
@@ -93,7 +93,7 @@ const checkSize = (size: ImageSize | null): TicketImageRejection | null => {
     if (!size || size.width < 1 || size.height < 1) return 'NOT_AN_IMAGE';
     if (Math.max(size.width, size.height) > TICKET_IMAGE_MAX_SIDE) return 'TOO_MANY_PIXELS';
     if (!isSquare(size.width, size.height)) return 'NOT_SQUARE';
-    return Math.min(size.width, size.height) < TICKET_IMAGE_SIDE ? 'TOO_SMALL' : null;
+    return Math.min(size.width, size.height) < TICKET_IMAGE_MIN_SIDE ? 'TOO_SMALL' : null;
 };
 
 // Картинка перекодируется: так из файла уходят метаданные, а большой исходник уменьшается.
@@ -107,7 +107,7 @@ export const prepareTicketImage = async (buffer: Buffer): Promise<PreparedImage>
         const { width, height } = image.bitmap;
         // Заголовок мог не совпасть с настоящими данными: решает то, что декодировалось.
         if (!isSquare(width, height)) return rejected('NOT_SQUARE');
-        if (Math.min(width, height) < TICKET_IMAGE_SIDE) return rejected('TOO_SMALL');
+        if (Math.min(width, height) < TICKET_IMAGE_MIN_SIDE) return rejected('TOO_SMALL');
         if (width !== height || width > STORED_SIDE) image.resize({ w: Math.min(width, STORED_SIDE), h: Math.min(width, STORED_SIDE) });
         return { kind: 'ok', bytes: await image.getBuffer(mime), extension: mime === 'image/png' ? 'png' : 'jpg' };
     } catch {

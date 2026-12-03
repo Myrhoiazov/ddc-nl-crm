@@ -14,6 +14,7 @@ import type { TicketBundle } from './ticket.types';
 
 const bundle: TicketBundle = {
     buyerName: 'Anna de Vries',
+    buyerEmail: 'anna@example.com',
     orderNumber: 'T-ABCDEF12',
     event: {
         title: 'Jazz <Night>',

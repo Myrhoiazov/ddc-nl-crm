@@ -25,6 +25,7 @@ import { requestRecoveryDelivery } from './ticket-delivery.commands';
 import { readEmbedOrigins } from './storefront-static';
 import { createTicketPdf } from './ticket.pdf.service';
 import { getPaidTicketBundle } from './ticket.service';
+import { toPublicTicketBundle } from './ticket.types';
 import {
     isTicketEmailEnabled, readPaymentConfig, readTermsUrl, readTicketTokenConfig, readTicketingConfig,
 } from './ticketing.config';
@@ -158,7 +159,7 @@ const ticketBundleForRequest = (req: Request) => {
 // и несовпадение секрета не различаются для наружного наблюдателя.
 export const getOrderTicketsController = async (req: Request, res: Response) => {
     const bundle = await ticketBundleForRequest(req);
-    return bundle ? res.json(bundle) : res.status(404).json({ message: 'Order not found' });
+    return bundle ? res.json(toPublicTicketBundle(bundle)) : res.status(404).json({ message: 'Order not found' });
 };
 
 export const getOrderTicketsPdfController = async (req: Request, res: Response) => {

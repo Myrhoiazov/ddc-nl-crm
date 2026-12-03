@@ -20,24 +20,25 @@ test('the file type is read from its bytes, not from its name', async () => {
 });
 
 test('a square picture is accepted in PNG and JPEG and keeps its format', async () => {
-    const png = await prepareTicketImage(await picture(400, 400));
-    const jpeg = await prepareTicketImage(await picture(400, 400, 'image/jpeg'));
+    const png = await prepareTicketImage(await picture(800, 800));
+    const jpeg = await prepareTicketImage(await picture(800, 800, 'image/jpeg'));
 
     assert.deepEqual([png.kind, 'extension' in png && png.extension], ['ok', 'png']);
     assert.deepEqual([jpeg.kind, 'extension' in jpeg && jpeg.extension], ['ok', 'jpg']);
-    assert.equal('bytes' in png && await sideOf(png.bytes), 400);
+    assert.equal('bytes' in png && await sideOf(png.bytes), 800);
 });
 
-test('a large picture is stored smaller: the ticket shows it at 200 by 200', async () => {
+test('a very large picture is stored smaller: more pixels only make the PDF heavier', async () => {
     const prepared = await prepareTicketImage(await picture(2000, 2000));
 
-    assert.equal('bytes' in prepared && await sideOf(prepared.bytes), 800);
+    assert.equal('bytes' in prepared && await sideOf(prepared.bytes), 1600);
 });
 
 test('a picture that is not square, too small or not a picture at all is refused', async () => {
-    assert.deepEqual(await prepareTicketImage(await picture(400, 300)), { kind: 'rejected', reason: 'NOT_SQUARE' });
+    assert.deepEqual(await prepareTicketImage(await picture(800, 600)), { kind: 'rejected', reason: 'NOT_SQUARE' });
     assert.deepEqual(await prepareTicketImage(await picture(1080, 1920)), { kind: 'rejected', reason: 'NOT_SQUARE' });
-    assert.deepEqual(await prepareTicketImage(await picture(120, 120)), { kind: 'rejected', reason: 'TOO_SMALL' });
+    assert.deepEqual(await prepareTicketImage(await picture(599, 599)), { kind: 'rejected', reason: 'TOO_SMALL' });
+    assert.equal((await prepareTicketImage(await picture(600, 600))).kind, 'ok');
     assert.deepEqual(await prepareTicketImage(Buffer.from('plain text')), { kind: 'rejected', reason: 'NOT_AN_IMAGE' });
     // Заголовок PNG без самой картинки.
     assert.deepEqual(await prepareTicketImage(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])), { kind: 'rejected', reason: 'NOT_AN_IMAGE' });

@@ -353,7 +353,10 @@ test('a late payment already returned in the Mollie dashboard is not returned ag
 });
 
 test('the staff alert counts what needs a human: orders under review, unconfirmed refunds, paid orders without tickets', { skip }, async () => {
-    const before = await collectAlertCounts(prisma, new Date());
+    // Оба среза считаются на один и тот же момент: иначе заказы последних двух минут из
+    // соседних тестов и прошлых запусков попадают только в один из них.
+    const later = new Date(Date.now() + 10 * 60_000);
+    const before = await collectAlertCounts(prisma, later);
     await payAfterSeatWasTaken();
     const { orderId, items } = await buyThreeSeats();
     const failing: TicketPaymentGateway = { ...fakeGateway, refundPayment: async () => { throw new Error('Mollie is unavailable'); } };
@@ -361,7 +364,6 @@ test('the staff alert counts what needs a human: orders under review, unconfirme
     // Билет пропал у оплаченного места — так выглядит сбой выпуска билетов.
     const { orderId: brokenOrderId, items: brokenItems } = await buyThreeSeats();
     await prisma.ticket.delete({ where: { orderItemId: brokenItems[0].id } });
-    const later = new Date(Date.now() + 10 * 60_000);
 
     const after = await collectAlertCounts(prisma, later);
 
@@ -369,13 +371,14 @@ test('the staff alert counts what needs a human: orders under review, unconfirme
     assert.equal(after.stuckRefunds >= before.stuckRefunds + 1, true);
     assert.equal(after.paidWithoutTickets, before.paidWithoutTickets + 1);
     assert.equal(after.orphanHeldSeats, before.orphanHeldSeats);
-    assert.equal((await collectAlertCounts(prisma, new Date())).paidWithoutTickets, before.paidWithoutTickets);
+    // Только что оплаченный заказ без билетов ещё не сигнал: билеты могут выпускаться прямо сейчас.
+    assert.equal((await collectAlertCounts(prisma, new Date())).paidWithoutTickets < after.paidWithoutTickets, true);
     assert.equal(brokenOrderId > 0, true);
 });
 
 // Дизайн билета события: картинка привязана к событию и попадает в уже купленные билеты.
 
-const squarePicture = () => new Jimp({ width: 400, height: 400, color: 0xd6336cff }).getBuffer('image/png');
+const squarePicture = () => new Jimp({ width: 800, height: 800, color: 0xd6336cff }).getBuffer('image/png');
 
 const eventIdOfOrder = async (orderId: number) => (
     (await prisma.ticketOrder.findUniqueOrThrow({ where: { id: orderId }, select: { session: { select: { eventId: true } } } })).session.eventId

@@ -40,13 +40,22 @@ export interface TicketBundle {
     orderNumber: string;
     // Язык заказа: на нём пишутся письмо и PDF. Без него — английский.
     locale?: string;
-    // Имя покупателя печатается на билете; в QR оно не попадает.
+    // Имя и почта покупателя печатаются на билете; в QR они не попадают.
     buyerName: string;
+    buyerEmail: string;
     // Путь к картинке события на диске сервера; null — билет без картинки.
     ticketImagePath?: string | null;
     event: TicketEvent;
     tickets: PublicTicket[];
 }
+
+// Что из комплекта видит покупатель в ответе API. Путь к картинке на диске сервера и данные
+// покупателя нужны только для сборки PDF и наружу не уходят.
+export type PublicTicketBundle = Pick<TicketBundle, 'orderNumber' | 'locale' | 'event' | 'tickets'>;
+
+export const toPublicTicketBundle = ({ orderNumber, locale, event, tickets }: TicketBundle): PublicTicketBundle => (
+    { orderNumber, locale, event, tickets }
+);
 
 export interface TicketServiceDeps {
     prisma: PrismaClient;
