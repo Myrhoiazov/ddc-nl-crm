@@ -16,6 +16,7 @@ const useDesignErrorText = () => {
         const texts: Record<string, string> = {
             NOT_SQUARE: t('Картинка должна быть квадратной.'),
             TOO_SMALL: t('Картинка слишком маленькая: нужно не меньше 200×200 пикселей.'),
+            TOO_MANY_PIXELS: t('Картинка слишком большая: не больше 6000×6000 пикселей.'),
             NOT_AN_IMAGE: t('Нужен файл PNG или JPEG.'),
             TOO_LARGE: t('Файл больше 5 МБ.'),
         };

@@ -15,6 +15,9 @@ export const TICKET_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const TICKET_IMAGE_SIDE = 200;
 // Хранится с запасом по чёткости для экранов телефонов и печати; больше — только лишний вес PDF.
 const STORED_SIDE = 800;
+// Больше этой стороны файл не декодируется вовсе: сжатая картинка в несколько мегабайт может
+// заявить десятки тысяч пикселей и при распаковке занять гигабайты памяти сервера.
+export const TICKET_IMAGE_MAX_SIDE = 6000;
 // Допуск на «почти квадрат»: один-два пикселя разницы после экспорта из редактора.
 const SQUARE_TOLERANCE = 0.01;
 
@@ -26,7 +29,9 @@ export type TicketImageRejection =
     | 'NOT_AN_IMAGE'
     | 'NOT_SQUARE'
     // Меньше 200×200: на билете картинка была бы растянута.
-    | 'TOO_SMALL';
+    | 'TOO_SMALL'
+    // Больше 6000×6000 пикселей.
+    | 'TOO_MANY_PIXELS';
 
 export type PreparedImage =
     | { kind: 'ok'; bytes: Buffer; extension: 'png' | 'jpg' }
@@ -49,13 +54,58 @@ export const isSquare = (width: number, height: number): boolean => (
 
 const rejected = (reason: TicketImageRejection): PreparedImage => ({ kind: 'rejected', reason });
 
+export interface ImageSize {
+    width: number;
+    height: number;
+}
+
+// PNG: ширина и высота лежат в первом блоке IHDR сразу после подписи.
+const PNG_IHDR_END = 24;
+const readPngSize = (buffer: Buffer): ImageSize | null => (
+    buffer.length >= PNG_IHDR_END && buffer.toString('latin1', 12, 16) === 'IHDR'
+        ? { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }
+        : null
+);
+
+// Маркеры SOF0–SOF15, кроме DHT (C4), JPG (C8) и DAC (CC): в них записан размер кадра.
+const isFrameMarker = (marker: number): boolean => (
+    marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
+);
+
+// JPEG: сегменты идут друг за другом, размер кадра — в первом сегменте SOF.
+const readJpegSize = (buffer: Buffer): ImageSize | null => {
+    let offset = 2;
+    while (offset + 9 <= buffer.length && buffer[offset] === 0xff) {
+        const marker = buffer[offset + 1];
+        if (isFrameMarker(marker)) return { width: buffer.readUInt16BE(offset + 7), height: buffer.readUInt16BE(offset + 5) };
+        offset += 2 + buffer.readUInt16BE(offset + 2);
+    }
+    return null;
+};
+
+// Размер читается из заголовка, без распаковки пикселей.
+export const readImageSize = (buffer: Buffer, mime: ImageMime): ImageSize | null => (
+    mime === 'image/png' ? readPngSize(buffer) : readJpegSize(buffer)
+);
+
+// Все проверки размера идут до декодирования: отклонённый файл память не занимает.
+const checkSize = (size: ImageSize | null): TicketImageRejection | null => {
+    if (!size || size.width < 1 || size.height < 1) return 'NOT_AN_IMAGE';
+    if (Math.max(size.width, size.height) > TICKET_IMAGE_MAX_SIDE) return 'TOO_MANY_PIXELS';
+    if (!isSquare(size.width, size.height)) return 'NOT_SQUARE';
+    return Math.min(size.width, size.height) < TICKET_IMAGE_SIDE ? 'TOO_SMALL' : null;
+};
+
 // Картинка перекодируется: так из файла уходят метаданные, а большой исходник уменьшается.
 export const prepareTicketImage = async (buffer: Buffer): Promise<PreparedImage> => {
     const mime = detectImageMime(buffer);
     if (!mime) return rejected('NOT_AN_IMAGE');
+    const refusal = checkSize(readImageSize(buffer, mime));
+    if (refusal) return rejected(refusal);
     try {
         const image = await Jimp.read(buffer);
         const { width, height } = image.bitmap;
+        // Заголовок мог не совпасть с настоящими данными: решает то, что декодировалось.
         if (!isSquare(width, height)) return rejected('NOT_SQUARE');
         if (Math.min(width, height) < TICKET_IMAGE_SIDE) return rejected('TOO_SMALL');
         if (width !== height || width > STORED_SIDE) image.resize({ w: Math.min(width, STORED_SIDE), h: Math.min(width, STORED_SIDE) });

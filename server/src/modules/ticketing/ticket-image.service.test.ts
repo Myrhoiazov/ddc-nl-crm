@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Jimp } from 'jimp';
-import { detectImageMime, isSquare, prepareTicketImage, ticketImagePath, TICKET_IMAGES_DIR } from './ticket-image.service';
+import {
+    detectImageMime, isSquare, prepareTicketImage, readImageSize, ticketImagePath, TICKET_IMAGES_DIR,
+} from './ticket-image.service';
 
 const picture = (width: number, height: number, mime: 'image/png' | 'image/jpeg' = 'image/png') => (
     new Jimp({ width, height, color: 0xd6336cff }).getBuffer(mime)
@@ -51,4 +53,28 @@ test('a stored file name never leads outside the pictures folder', () => {
     assert.equal(ticketImagePath(null), null);
     assert.equal(ticketImagePath('abc.png')?.startsWith(TICKET_IMAGES_DIR), true);
     assert.equal(ticketImagePath('../../etc/passwd'), `${TICKET_IMAGES_DIR}/passwd`);
+});
+
+test('the size is read from the file header, in PNG and JPEG alike', async () => {
+    assert.deepEqual(readImageSize(await picture(640, 480), 'image/png'), { width: 640, height: 480 });
+    assert.deepEqual(readImageSize(await picture(640, 480, 'image/jpeg'), 'image/jpeg'), { width: 640, height: 480 });
+    assert.equal(readImageSize(Buffer.from([0x89, 0x50, 0x4e, 0x47]), 'image/png'), null);
+    assert.equal(readImageSize(Buffer.from([0xff, 0xd8, 0xff, 0xd9]), 'image/jpeg'), null);
+});
+
+// Настоящий маленький PNG, в заголовке которого заявлен огромный размер: так выглядит «бомба».
+const claimSize = (png: Buffer, side: number): Buffer => {
+    const forged = Buffer.from(png);
+    forged.writeUInt32BE(side, 16);
+    forged.writeUInt32BE(side, 20);
+    return forged;
+};
+
+test('a picture that claims a huge size is refused before it is decoded', async (t) => {
+    const read = t.mock.method(Jimp, 'read');
+
+    assert.deepEqual(await prepareTicketImage(claimSize(await picture(200, 200), 30_000)), { kind: 'rejected', reason: 'TOO_MANY_PIXELS' });
+    assert.deepEqual(await prepareTicketImage(claimSize(await picture(200, 200), 6_001)), { kind: 'rejected', reason: 'TOO_MANY_PIXELS' });
+    assert.deepEqual(await prepareTicketImage(claimSize(await picture(200, 200), 0)), { kind: 'rejected', reason: 'NOT_AN_IMAGE' });
+    assert.equal(read.mock.callCount(), 0);
 });
