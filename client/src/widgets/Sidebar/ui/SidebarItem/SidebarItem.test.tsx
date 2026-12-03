@@ -1,8 +1,9 @@
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { userReducer } from '@/entities/User';
+import { $apiPrivate } from '@/shared/api/api';
 import { SidebarItem } from './SidebarItem';
 import { SidebarItemType } from '../../model/types/sidebar';
 
@@ -83,4 +84,22 @@ test('colours a stroke icon through its own modifier class', () => {
     renderItem({ iconColor: 'stroke' });
     expect(screen.getByTestId('icon')).toHaveClass('icon', 'iconStroke');
     expect(screen.getByTestId('icon')).not.toHaveClass('iconFill');
+});
+
+test('shows how many things wait for a decision next to an item with a counter', async () => {
+    const getSpy = jest.spyOn($apiPrivate, 'get').mockResolvedValue({ data: { count: 3 } });
+    renderItem({ badge: 'ticketingAttention' });
+
+    expect(await screen.findByText('3')).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledWith('/ticketing/admin/attention/count');
+    getSpy.mockRestore();
+});
+
+test('shows no counter when nothing waits or the count cannot be loaded', async () => {
+    const getSpy = jest.spyOn($apiPrivate, 'get').mockRejectedValue(new Error('offline'));
+    renderItem({ badge: 'ticketingAttention' });
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalled());
+    expect(screen.queryByLabelText(/Ждут решения/)).not.toBeInTheDocument();
+    getSpy.mockRestore();
 });

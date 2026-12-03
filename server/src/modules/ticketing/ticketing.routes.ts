@@ -10,6 +10,7 @@ import {
     publishSeatMapController,
     updateSeatsController,
 } from './venue.controller';
+import { countAttentionController, listAttentionController } from './attention.controller';
 import { checkInStatsController, scanTicketController, undoCheckInController } from './checkin.controller';
 import {
     changeSessionStatusController,
@@ -73,6 +74,10 @@ router.post('/admin/orders/:orderId/resend', ...staff, asyncHandler(resendTicket
 // Возвраты: только вручную, целиком или за часть мест.
 router.post('/admin/orders/:orderId/refunds', ...staff, asyncHandler(requestRefundController));
 router.post('/admin/refunds/:refundId/retry', ...staff, asyncHandler(retryRefundController));
+
+// «Требуют внимания»: заказы на ручном разборе и возвраты без подтверждения Mollie.
+router.get('/admin/attention', ...staff, asyncHandler(listAttentionController));
+router.get('/admin/attention/count', ...staff, asyncHandler(countAttentionController));
 
 // Проверка билетов на входе.
 router.post('/admin/check-in/scan', ...staff, asyncHandler(scanTicketController));

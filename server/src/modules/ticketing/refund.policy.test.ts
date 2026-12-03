@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { orderStatusAfterRefund, planRefund, type RefundableOrder } from './refund.policy';
+import { isReviewRefundable, orderStatusAfterRefund, planRefund, type RefundableOrder } from './refund.policy';
 
 const item = (id: number, overrides: object = {}) => ({ id, status: 'ACTIVE', priceCents: 2500, ticketStatus: 'VALID', ...overrides });
 
@@ -42,4 +42,25 @@ test('only paid orders and their own, not yet refunded seats can be refunded', (
 test('an order with no seats left is refunded, otherwise partly refunded', () => {
     assert.equal(orderStatusAfterRefund(0), 'REFUNDED');
     assert.equal(orderStatusAfterRefund(2), 'PARTIALLY_REFUNDED');
+});
+
+// Заказ на разборе после поздней оплаты: деньги получены, мест и билетов у заказа нет.
+const lateOrder = (overrides: Partial<RefundableOrder> = {}): RefundableOrder => order({
+    status: 'NEEDS_REVIEW', reviewReason: 'LATE_PAYMENT', items: [item(1, { ticketStatus: null }), item(2, { ticketStatus: null })], ...overrides,
+});
+
+test('a late payment for seats that were taken meanwhile is returned in full', () => {
+    assert.deepEqual(planRefund(lateOrder(), []), { kind: 'ok', itemIds: [1, 2], amountCents: 7650 });
+    assert.equal(isReviewRefundable('LATE_PAYMENT'), true);
+});
+
+test('a late payment is never returned in part', () => {
+    assert.deepEqual(planRefund(lateOrder(), [1]), { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+});
+
+test('other orders under review are not refunded from the CRM: the money is disputed or was never verified', () => {
+    for (const reviewReason of ['CHARGEBACK', 'AMOUNT_MISMATCH', 'METADATA_MISMATCH', 'CURRENCY_MISMATCH', 'MODE_MISMATCH', 'TICKET_CONFIG_MISSING', null]) {
+        assert.deepEqual(planRefund(lateOrder({ reviewReason }), []), { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+        assert.equal(isReviewRefundable(reviewReason), false);
+    }
 });

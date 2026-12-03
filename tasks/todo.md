@@ -197,3 +197,18 @@ Students/Verification sections ticked; Mollie sections deliberately left for Pha
 - [ ] Code review passed
 - [ ] Browser QA completed
 - [ ] PR в `develop` — только после полной готовности всего модуля Ticketing.
+
+## Ticketing — фаза 6: операции
+
+Ход работ — в `docs/ticketing/IMPLEMENTATION_PLAN.md` §0.
+
+- [x] Check-in, покупатели сеанса, ручные возвраты, отмена сеанса (коммиты 2026-12-02).
+- [x] Экран «Требуют внимания» и счётчик в меню; возврат поздней оплаты целиком (`test:ticketing` 105/105,
+  `test:ticketing:db` 90/90 на `ddc_ticketing_test`, jest 1243/1243; браузер: пустой список на реальном сервере,
+  карточки и счётчик на подставленных данных, светлая и тёмная тема). Возврат поздней оплаты через настоящую
+  Mollie не проверялся.
+- [ ] Поиск и карточка заказа.
+- [ ] Отчёт о продажах и CSV.
+- [ ] Ручная блокировка мест сеанса.
+- [ ] Приёмка фазы: `npm run ci`, code review, browser QA.
+- [ ] PR в `develop` — только после полной готовности всего модуля Ticketing.

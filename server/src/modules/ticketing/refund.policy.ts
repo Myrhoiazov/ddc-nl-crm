@@ -2,7 +2,7 @@
 
 export type RefundRejection =
     | 'ORDER_NOT_FOUND'
-    // Возвращать можно только оплаченный заказ (в том числе уже частично возвращённый).
+    // Возвращать можно оплаченный заказ (в том числе частично возвращённый) и позднюю оплату на разборе.
     | 'ORDER_NOT_REFUNDABLE'
     | 'PAYMENT_NOT_FOUND'
     | 'NOTHING_TO_REFUND'
@@ -20,6 +20,8 @@ export interface RefundableItem {
 
 export interface RefundableOrder {
     status: string;
+    // Причина ручного разбора; имеет смысл только для заказа в NEEDS_REVIEW.
+    reviewReason?: string | null;
     totalCents: number;
     refundedCents: number;
     // Сумма возвратов, которые начаты, но ещё не подтверждены Mollie.
@@ -32,6 +34,17 @@ export type RefundPlan =
     | { kind: 'rejected'; reason: RefundRejection };
 
 const REFUNDABLE_ORDER_STATUSES = ['PAID', 'PARTIALLY_REFUNDED'];
+
+// Из заказов на разборе деньги возвращаются только за позднюю оплату: платёж проверен, а мест и
+// билетов у заказа нет. Chargeback и расхождения с Mollie разбираются в кабинете Mollie; заказ без
+// секрета билетов ждёт настройки и всё ещё держит свои места.
+export const isReviewRefundable = (reviewReason: string | null | undefined): boolean => reviewReason === 'LATE_PAYMENT';
+
+// Поздняя оплата возвращается только целиком: делить её по местам, которых у заказа нет, незачем.
+const isRefundableOrder = (order: RefundableOrder, itemIds: number[]): boolean => {
+    if (REFUNDABLE_ORDER_STATUSES.includes(order.status)) return true;
+    return order.status === 'NEEDS_REVIEW' && isReviewRefundable(order.reviewReason) && itemIds.length === 0;
+};
 
 const rejected = (reason: RefundRejection): RefundPlan => ({ kind: 'rejected', reason });
 
@@ -62,7 +75,7 @@ const refundAmount = (order: RefundableOrder, selected: RefundableItem[]): numbe
 };
 
 export const planRefund = (order: RefundableOrder, itemIds: number[]): RefundPlan => {
-    if (!REFUNDABLE_ORDER_STATUSES.includes(order.status)) return rejected('ORDER_NOT_REFUNDABLE');
+    if (!isRefundableOrder(order, itemIds)) return rejected('ORDER_NOT_REFUNDABLE');
     const selected = selectItems(order, itemIds);
     const refusal = checkItems(selected);
     if (refusal || !selected) return rejected(refusal ?? 'ITEM_NOT_REFUNDABLE');

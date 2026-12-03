@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
+import { countAttention, listAttention } from './attention.service';
 import { checkInTicket } from './checkin.service';
 import { createEvent, createSession, publishSession } from './event.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { createHold } from './hold.service';
 import { createOrder } from './order.service';
 import { fakeGateway, settleFakePayment } from './payment.fake-gateway';
+import { expirePendingOrder } from './payment.repository';
 import { startPayment, syncPayment } from './payment.service';
 import type { PaymentConfig, TicketPaymentGateway } from './payment.types';
 import { requestRefund, retryRefund } from './refund.service';
@@ -25,7 +27,10 @@ const config: PaymentConfig = { mode: 'TEST', returnUrl: 'https://tickets.exampl
 const MANAGER = 5;
 const deps = { prisma, gateway: fakeGateway };
 
-const buyThreeSeats = async () => {
+const paymentDeps = { prisma, gateway: fakeGateway, config, ticketTokens };
+
+// Заказ на три места из четырёх с начатым, но ещё не оплаченным платежом.
+const placeOrder = async () => {
     const venue = await createVenue(prisma, { name: `Refund venue ${randomUUID()}` });
     const created = await createSeatMap(prisma, venue.id, { name: 'Hall', blocks: [{ categoryName: 'Standard', rows: 1, seatsPerRow: 4 }] });
     const seatMapId = created.kind === 'created' ? created.seatMapId : 0;
@@ -43,13 +48,32 @@ const buyThreeSeats = async () => {
         holdToken: hold.kind === 'held' ? hold.holdToken : '', buyer: { name: 'Anna de Vries', email: 'anna@example.com', locale: 'nl' },
     });
     if (!('order' in order)) throw new Error('order was rejected');
-    const paymentDeps = { prisma, gateway: fakeGateway, config, ticketTokens };
     await startPayment(paymentDeps, order.order.id);
     const payment = await prisma.ticketPayment.findFirstOrThrow({ where: { orderId: order.order.id } });
-    settleFakePayment(payment.molliePaymentId ?? '', 'paid');
-    await syncPayment(paymentDeps, payment.molliePaymentId ?? '', 'WEBHOOK');
-    const items = await prisma.ticketOrderItem.findMany({ where: { orderId: order.order.id }, orderBy: { seatId: 'asc' }, include: { ticket: true } });
-    return { orderId: order.order.id, sessionId, accessToken: order.accessToken, items };
+    return { orderId: order.order.id, sessionId, seatIds, accessToken: order.accessToken, molliePaymentId: payment.molliePaymentId ?? '' };
+};
+
+const payOrder = async (molliePaymentId: string) => {
+    settleFakePayment(molliePaymentId, 'paid');
+    await syncPayment(paymentDeps, molliePaymentId, 'WEBHOOK');
+};
+
+const buyThreeSeats = async () => {
+    const { orderId, sessionId, accessToken, molliePaymentId } = await placeOrder();
+    await payOrder(molliePaymentId);
+    const items = await prisma.ticketOrderItem.findMany({ where: { orderId }, orderBy: { seatId: 'asc' }, include: { ticket: true } });
+    return { orderId, sessionId, accessToken, items };
+};
+
+// Заказ истёк, одно из его мест занял другой покупатель, и только потом пришла оплата.
+const payAfterSeatWasTaken = async () => {
+    const { orderId, sessionId, seatIds, molliePaymentId } = await placeOrder();
+    const later = new Date(Date.now() + 2 * 3_600_000);
+    assert.equal(await expirePendingOrder(prisma, { orderId, now: later, hardDeadlineAt: later }), true);
+    const taken = await createHold({ repository: createPrismaHoldRepository(prisma), tokenSecret: TOKEN_SECRET }, { sessionId, seatIds: [seatIds[0]] });
+    assert.equal(taken.kind, 'held');
+    await payOrder(molliePaymentId);
+    return { orderId, sessionId };
 };
 
 const orderState = async (orderId: number) => {
@@ -178,4 +202,42 @@ test('a ticket used between the refund request and its write is not refunded', {
     const refunded = refund.kind === 'completed';
     assert.notEqual(admitted, refunded);
     assert.deepEqual([state.tickets[0], state.items[0], state.refundedCents], admitted ? ['USED', 'ACTIVE', 0] : ['VOID', 'REFUNDED', 2500]);
+});
+
+test('a late payment for seats taken meanwhile is listed for attention and returned in full', { skip }, async () => {
+    const { orderId, sessionId } = await payAfterSeatWasTaken();
+    const seatsBefore = await seatStatuses(sessionId);
+    assert.deepEqual(seatsBefore, ['HELD', 'AVAILABLE', 'AVAILABLE', 'AVAILABLE']);
+    const listed = (await listAttention(prisma, new Date())).orders.find((order) => order.id === orderId);
+    assert.deepEqual([listed?.reviewReason, listed?.refundable, listed?.payments[0].status], ['LATE_PAYMENT', true, 'paid']);
+    const countBefore = await countAttention(prisma, new Date());
+
+    const items = await prisma.ticketOrderItem.findMany({ where: { orderId } });
+    assert.deepEqual(await requestRefund(deps, { orderId, itemIds: [items[0].id], reason: 'Part only', actorId: MANAGER }),
+        { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
+    const outcome = await requestRefund(deps, { orderId, itemIds: [], reason: 'Seats were sold to someone else', actorId: MANAGER });
+
+    assert.equal(outcome.kind, 'completed');
+    assert.equal('amountCents' in outcome && outcome.amountCents, 7650);
+    assert.deepEqual(await orderState(orderId), {
+        status: 'REFUNDED', refundedCents: 7650, items: ['REFUNDED', 'REFUNDED', 'REFUNDED'], tickets: [undefined, undefined, undefined],
+    });
+    // Места этому заказу не принадлежали: чужое удержание и свободные места не тронуты.
+    assert.deepEqual(await seatStatuses(sessionId), seatsBefore);
+    assert.equal((await listAttention(prisma, new Date())).orders.some((order) => order.id === orderId), false);
+    assert.equal(await countAttention(prisma, new Date()), countBefore - 1);
+});
+
+test('a refund the provider did not confirm stays listed for attention until it is retried', { skip }, async () => {
+    const { orderId } = await buyThreeSeats();
+    const failing: TicketPaymentGateway = { ...fakeGateway, refundPayment: async () => { throw new Error('Mollie is unavailable'); } };
+
+    const failed = await requestRefund({ prisma, gateway: failing }, { orderId, itemIds: [], reason: 'Session cancelled', actorId: MANAGER });
+
+    assert.equal(failed.kind, 'failed');
+    const stuck = (await listAttention(prisma, new Date())).refunds.find((refund) => refund.order.id === orderId);
+    assert.deepEqual([stuck?.status, stuck?.amountCents, stuck?.lastError], ['FAILED', 7650, 'Mollie is unavailable']);
+
+    await retryRefund(deps, stuck?.id ?? 0);
+    assert.equal((await listAttention(prisma, new Date())).refunds.some((refund) => refund.order.id === orderId), false);
 });

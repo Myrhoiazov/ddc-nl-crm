@@ -49,6 +49,7 @@ const currentTime = (deps: RefundDeps) => (deps.now ? deps.now() : new Date());
 const orderForRefundSelect = {
     id: true,
     status: true,
+    reviewReason: true,
     totalCents: true,
     refundedCents: true,
     currency: true,
@@ -61,6 +62,7 @@ type OrderForRefund = Prisma.TicketOrderGetPayload<{ select: typeof orderForRefu
 
 const planFor = (order: OrderForRefund, itemIds: number[]) => planRefund({
     status: order.status,
+    reviewReason: order.reviewReason,
     totalCents: order.totalCents,
     refundedCents: order.refundedCents,
     unsettledCents: order.refunds.reduce((total, refund) => total + refund.amountCents, 0),
