@@ -225,3 +225,13 @@ Students/Verification sections ticked; Mollie sections deliberately left for Pha
 - [ ] Browser QA исправлений по ревью (перечитывание отчёта после блокировки, счётчик меню после действия) — не
   выполнялся, покрыто только тестами.
 - [ ] PR в `develop` — только после полной готовности всего модуля Ticketing.
+
+## Ticketing — фаза 7: готовность к продаже
+
+Ход работ — в `docs/ticketing/IMPLEMENTATION_PLAN.md` §0.
+
+- [x] Алерты персоналу в Telegram (`test:ticketing` 128/128, `test:auth` 226/226, DB-тест счётчиков на
+  `ddc_ticketing_test`). Отправка в настоящий Telegram не проверялась.
+- [ ] E2E Playwright с имитацией Mollie.
+- [ ] Runbook.
+- [ ] Нагрузочный тест, репетиция check-in, восстановление из бэкапа, пробная продажа — нужен владелец.

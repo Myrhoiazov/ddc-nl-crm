@@ -1,6 +1,8 @@
 import cron from 'node-cron';
 import prisma from '../../../prisma/prisma-client';
 import { logger } from '../../common/logger';
+import { NO_ALERTS } from './alerts.policy';
+import { notifyTicketingAttention, runTicketingAlerts } from './alerts.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { expireDueHolds } from './hold.service';
 import { expireDueOrders, reconcileTicketPayments } from './payment-jobs.service';
@@ -85,8 +87,18 @@ const startTicketDelivery = (env: Env) => {
     });
 };
 
+// Числа прошлой проверки живут в памяти процесса: сообщение уходит, только когда стало хуже.
+const startAlerts = () => {
+    let previous = NO_ALERTS;
+    scheduleJob('ticketing-alerts', EVERY_FIVE_MINUTES, async () => {
+        const run = await runTicketingAlerts({ prisma, notify: notifyTicketingAttention }, previous);
+        previous = run.counts;
+    });
+};
+
 export const startTicketingCron = (env: Env = process.env) => {
     if (env.TICKETING_HOLD_EXPIRY_ENABLED === 'true') startHoldExpiry();
     startPaymentJobs(env);
     startTicketDelivery(env);
+    if (env.TICKETING_ALERTS_ENABLED === 'true') startAlerts();
 };

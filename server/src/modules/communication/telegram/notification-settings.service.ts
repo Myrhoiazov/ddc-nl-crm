@@ -83,6 +83,14 @@ export const TELEGRAM_NOTIFICATION_DEFINITIONS: readonly TelegramNotificationDef
         recipient: 'GROUP_CHAT',
         defaultEnabled: true,
     },
+    // Отправку включает ещё и TICKETING_ALERTS_ENABLED: без него проверка состояния не запускается.
+    {
+        key: TELEGRAM_NOTIFICATION_KEYS.TICKETING_ATTENTION,
+        title: 'Билеты: требуется внимание',
+        group: 'TICKETING',
+        recipient: 'GROUP_CHAT',
+        defaultEnabled: true,
+    },
     {
         key: TELEGRAM_NOTIFICATION_KEYS.NEW_EMAIL,
         title: 'Новое письмо',

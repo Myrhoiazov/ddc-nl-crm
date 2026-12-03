@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
+import { collectAlertCounts } from './alerts.service';
 import { countAttention, listAttention } from './attention.service';
 import { checkInTicket } from './checkin.service';
 import { createEvent, createSession, publishSession } from './event.service';
@@ -344,4 +345,25 @@ test('a late payment already returned in the Mollie dashboard is not returned ag
         { kind: 'rejected', reason: 'ORDER_NOT_REFUNDABLE' });
     assert.equal(await prisma.ticketRefund.count({ where: { orderId } }), 0);
     assert.deepEqual((await orderState(orderId)).items, ['ACTIVE', 'ACTIVE', 'ACTIVE']);
+});
+
+test('the staff alert counts what needs a human: orders under review, unconfirmed refunds, paid orders without tickets', { skip }, async () => {
+    const before = await collectAlertCounts(prisma, new Date());
+    await payAfterSeatWasTaken();
+    const { orderId, items } = await buyThreeSeats();
+    const failing: TicketPaymentGateway = { ...fakeGateway, refundPayment: async () => { throw new Error('Mollie is unavailable'); } };
+    await requestRefund({ prisma, gateway: failing }, { orderId, itemIds: [items[0].id], reason: 'Guest cannot come', actorId: MANAGER });
+    // Билет пропал у оплаченного места — так выглядит сбой выпуска билетов.
+    const { orderId: brokenOrderId, items: brokenItems } = await buyThreeSeats();
+    await prisma.ticket.delete({ where: { orderItemId: brokenItems[0].id } });
+    const later = new Date(Date.now() + 10 * 60_000);
+
+    const after = await collectAlertCounts(prisma, later);
+
+    assert.equal(after.needsReview, before.needsReview + 1);
+    assert.equal(after.stuckRefunds >= before.stuckRefunds + 1, true);
+    assert.equal(after.paidWithoutTickets, before.paidWithoutTickets + 1);
+    assert.equal(after.orphanHeldSeats, before.orphanHeldSeats);
+    assert.equal((await collectAlertCounts(prisma, new Date())).paidWithoutTickets, before.paidWithoutTickets);
+    assert.equal(brokenOrderId > 0, true);
 });

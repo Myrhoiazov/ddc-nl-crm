@@ -33,6 +33,7 @@ test('Ticketing jobs run at their configured intervals even when sales are close
         TICKETING_ORDER_EXPIRY_ENABLED: 'true',
         TICKETING_PAYMENT_RECONCILIATION_ENABLED: 'true',
         TICKETING_EMAIL_ENABLED: 'true',
+        TICKETING_ALERTS_ENABLED: 'true',
     });
     assert.deepEqual(schedule.mock.calls.map(({ arguments: [expression, , options] }) => [
         options?.name, expression, options?.noOverlap,
@@ -41,5 +42,6 @@ test('Ticketing jobs run at their configured intervals even when sales are close
         ['ticketing-order-expiry', '* * * * *', true],
         ['ticketing-payment-reconciliation', '*/5 * * * *', true],
         ['ticketing-ticket-delivery', '* * * * *', true],
+        ['ticketing-alerts', '*/5 * * * *', true],
     ]);
 });

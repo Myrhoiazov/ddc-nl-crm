@@ -65,7 +65,7 @@ export interface AttentionList {
     refunds: StuckRefund[];
 }
 
-const stuckRefundFilter = (now: Date): Prisma.TicketRefundWhereInput => ({
+export const stuckRefundFilter = (now: Date): Prisma.TicketRefundWhereInput => ({
     OR: [
         { status: 'FAILED' },
         { status: 'PENDING', createdAt: { lt: new Date(now.getTime() - STUCK_PENDING_MS) } },

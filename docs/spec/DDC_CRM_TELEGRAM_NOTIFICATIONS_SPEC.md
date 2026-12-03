@@ -22,6 +22,7 @@
 | `MOLLIE_MANDATE` | Мандат Mollie создан или отозван | Ученики и Mollie | Общая группа | выключено |
 | `MOLLIE_SUBSCRIPTION` | Подписка Mollie создана, отменена или перезапущена | Ученики и Mollie | Общая группа | выключено |
 | `MOLLIE_PAYMENT` | Платёж Mollie: оплата, ошибка, отмена, истечение, возврат, chargeback | Ученики и Mollie | Общая группа | включено |
+| `TICKETING_ATTENTION` | Билетам нужен человек: заказы на разборе, возвраты без подтверждения, оплаченные заказы без билетов, недоставленные письма, зависшие места | Билеты | Общая группа | включено |
 | `LOGIN_BLOCKED` | Вход заблокирован по лимиту попыток | Безопасность | Общая группа | включено |
 | `NEW_DEVICE_AFTER_FAILURES` | Вход с нового устройства после неудачных попыток | Безопасность | Общая группа | включено |
 | `ROLE_CHANGED` | Пользователю изменили роль | Безопасность | Общая группа | включено |
@@ -65,6 +66,7 @@
 | `MOLLIE_MANDATE` | `payments.controller` при создании и отзыве мандата из CRM и `payments.sync.service` при синхронизации мандатов. |
 | `MOLLIE_SUBSCRIPTION` | `payments.controller` при создании, отмене и перезапуске подписки из CRM и `payments.sync.service` при синхронизации подписок. |
 | `MOLLIE_PAYMENT` | Вебхук Mollie в `payments.controller`. |
+| `TICKETING_ATTENTION` | Периодическая проверка `ticketing/alerts.service` (cron `ticketing-alerts`, раз в 5 минут). Запускается только при `TICKETING_ALERTS_ENABLED=true`; сообщение уходит, когда хотя бы одно число выросло с прошлой проверки, и содержит только числа и ссылку на «Требуют внимания». |
 | `LOGIN_BLOCKED` | `auth.login-rate-limit.middleware`. |
 | `NEW_DEVICE_AFTER_FAILURES` | `auth.controller`, после успешного входа. |
 | `ROLE_CHANGED` | `users.controller`. |
@@ -184,6 +186,7 @@ email сотрудника и ссылку на карточку клиента 
 | Настройки, контроллер, тексты сообщений, проверка переключателя | `npm run test:auth` (из `server/`) |
 | Уведомления при синхронизации Mollie и при действиях с клиентами, мандатами и подписками в CRM | `npm run test:mollie` (из `server/`) |
 | Передача автора при создании и удалении ученика, уведомление об удалении | `npm run test:ci` (из `server/`) |
+| Сигналы Ticketing, текст сообщения, «только когда стало хуже», расписание | `npm run test:ticketing` (из `server/`) |
 | Страница и пункт меню | `npm test` (из `client/`) |
 | Переключение, сохранение после перезагрузки, вёрстка на телефоне | `e2e/specs/notifications.spec.ts` |
 
