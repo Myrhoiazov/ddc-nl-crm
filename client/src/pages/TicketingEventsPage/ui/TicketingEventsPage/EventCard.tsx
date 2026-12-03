@@ -7,6 +7,7 @@ import { classNames } from '@/shared/lib/classNames/classNames';
 import s from './TicketingEventsPage.module.scss';
 import { SessionForm } from './SessionForm';
 import { SessionStatusBadge } from './SessionStatusBadge';
+import { TicketDesign } from './TicketDesign';
 import type { EventChanges, NewSession, SeatMapOption, SessionSummary, TicketEvent } from './ticketingEventsApi';
 import { formatDateTime } from './ticketingFormat';
 
@@ -39,6 +40,8 @@ export interface EventManageHandlers {
     onEditEvent: (eventId: number, changes: EventChanges) => Promise<boolean>;
     onSetEventHidden: (eventId: number, hidden: boolean) => void;
     onDeleteEvent: (eventId: number) => void;
+    // Перечитать события после действия, которое карточка выполнила сама.
+    onRefresh: () => void;
 }
 
 interface EventCardProps extends EventManageHandlers {
@@ -49,7 +52,7 @@ interface EventCardProps extends EventManageHandlers {
     onCreateSession: (eventId: number, session: NewSession) => Promise<boolean>;
 }
 
-type OpenForm = 'none' | 'session' | 'edit';
+type OpenForm = 'none' | 'session' | 'edit' | 'design';
 
 const EventVisibilityBadge = memo(({ status }: { status: TicketEvent['status'] }) => {
     const { t } = useTranslation();
@@ -73,6 +76,7 @@ const EventToolbar = memo(({ event, openForm, onToggleForm, onSetEventHidden, on
         <div className={s.actions}>
             <Button onClick={() => toggle('session')}>{openForm === 'session' ? t('Отмена') : t('Новый сеанс')}</Button>
             <Button onClick={() => toggle('edit')}>{t('Изменить')}</Button>
+            <Button onClick={() => toggle('design')}>{t('Дизайн билета')}</Button>
             {event.status !== 'DRAFT' && (
                 <Button onClick={() => onSetEventHidden(event.id, !isHidden)}>
                     {isHidden ? t('Показать покупателям') : t('Скрыть от покупателей')}
@@ -88,7 +92,7 @@ const EventToolbar = memo(({ event, openForm, onToggleForm, onSetEventHidden, on
 });
 
 export const EventCard = memo((props: EventCardProps) => {
-    const { event, seatMaps, openSessionId, onOpenSession, onCreateSession, onEditEvent, onSetEventHidden, onDeleteEvent } = props;
+    const { event, seatMaps, openSessionId, onOpenSession, onCreateSession, onEditEvent, onSetEventHidden, onDeleteEvent, onRefresh } = props;
     const { t } = useTranslation();
     const [openForm, setOpenForm] = useState<OpenForm>('none');
     const closeForm = useCallback(() => setOpenForm('none'), []);
@@ -117,6 +121,7 @@ export const EventCard = memo((props: EventCardProps) => {
             </div>
             <code className={s.shortcode}>{`[ddc_tickets event="${event.slug}"]`}</code>
             {openForm === 'edit' && <EventEditForm event={event} onSubmit={handleEdit} onCancel={closeForm} />}
+            {openForm === 'design' && <TicketDesign eventId={event.id} hasImage={event.hasTicketImage} onChanged={onRefresh} />}
             {event.sessions.length === 0 && openForm !== 'session' && <span className={s.muted}>{t('Сеансов пока нет.')}</span>}
             <ul className={s.sessionList}>
                 {event.sessions.map((session) => (

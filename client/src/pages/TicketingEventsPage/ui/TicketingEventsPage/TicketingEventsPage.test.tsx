@@ -31,6 +31,7 @@ const event: TicketEvent = {
     title: 'Весенний концерт',
     description: null,
     status: 'DRAFT',
+    hasTicketImage: false,
     sessions: [{
         id: 7,
         startsAt: '2027-03-01T19:00:00.000Z',

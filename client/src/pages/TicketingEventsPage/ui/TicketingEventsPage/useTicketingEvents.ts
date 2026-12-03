@@ -112,5 +112,8 @@ export const useTicketingEvents = () => {
         return openSessionId === null ? undefined : fetchSession(openSessionId);
     }), [runAction, openSessionId]);
 
-    return { events, seatMaps, session, isLoading, loadError, actionError, ...actions, ...manage, editEvent };
+    // Перечитать список без действия: карточка события сама загрузила или убрала картинку билета.
+    const refresh = useCallback(() => { runAction(async () => undefined); }, [runAction]);
+
+    return { events, seatMaps, session, isLoading, loadError, actionError, ...actions, ...manage, editEvent, refresh };
 };

@@ -40,6 +40,10 @@ export interface TicketBundle {
     orderNumber: string;
     // Язык заказа: на нём пишутся письмо и PDF. Без него — английский.
     locale?: string;
+    // Имя покупателя печатается на билете; в QR оно не попадает.
+    buyerName: string;
+    // Путь к картинке события на диске сервера; null — билет без картинки.
+    ticketImagePath?: string | null;
     event: TicketEvent;
     tickets: PublicTicket[];
 }

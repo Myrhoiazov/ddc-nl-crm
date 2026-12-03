@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
+import { Jimp } from 'jimp';
 import { collectAlertCounts } from './alerts.service';
 import { countAttention, listAttention } from './attention.service';
 import { checkInTicket } from './checkin.service';
-import { createEvent, createSession, publishSession } from './event.service';
+import { deleteEvent } from './event-manage.service';
+import { createEvent, createSession, listEvents, publishSession } from './event.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { createHold } from './hold.service';
 import { getOrderCard, searchOrders } from './order-admin.service';
@@ -16,6 +19,8 @@ import { startPayment, syncPayment } from './payment.service';
 import type { PaymentConfig, TicketPaymentGateway } from './payment.types';
 import { requestRefund, retryRefund } from './refund.service';
 import { setSeatsBlocked } from './seat-block.service';
+import { buildTicketPreview } from './ticket-design.service';
+import { removeEventTicketImage, saveEventTicketImage, TICKET_IMAGES_DIR } from './ticket-image.service';
 import { exportSessionBuyers, getSessionSalesReport } from './sales-report.service';
 import { getPaidTicketBundle } from './ticket.service';
 import { createSeatMap, createVenue, getSeatMap, publishSeatMap } from './venue.service';
@@ -366,4 +371,58 @@ test('the staff alert counts what needs a human: orders under review, unconfirme
     assert.equal(after.orphanHeldSeats, before.orphanHeldSeats);
     assert.equal((await collectAlertCounts(prisma, new Date())).paidWithoutTickets, before.paidWithoutTickets);
     assert.equal(brokenOrderId > 0, true);
+});
+
+// Дизайн билета события: картинка привязана к событию и попадает в уже купленные билеты.
+
+const squarePicture = () => new Jimp({ width: 400, height: 400, color: 0xd6336cff }).getBuffer('image/png');
+
+const eventIdOfOrder = async (orderId: number) => (
+    (await prisma.ticketOrder.findUniqueOrThrow({ where: { id: orderId }, select: { session: { select: { eventId: true } } } })).session.eventId
+);
+
+test('an event picture is stored once, reaches tickets already sold and is replaced or removed cleanly', { skip }, async () => {
+    const { orderId, accessToken } = await buyThreeSeats();
+    const eventId = await eventIdOfOrder(orderId);
+    const bundle = () => getPaidTicketBundle({ prisma, tokens: ticketTokens }, accessToken);
+    const hasPicture = async () => (await listEvents(prisma)).find((event) => event.id === eventId)?.hasTicketImage;
+
+    assert.deepEqual([(await bundle())?.buyerName, (await bundle())?.ticketImagePath, await hasPicture()], ['Anna de Vries', null, false]);
+    assert.deepEqual(await saveEventTicketImage(prisma, eventId, Buffer.from('not a picture')), { kind: 'rejected', reason: 'NOT_AN_IMAGE' });
+    assert.deepEqual(await saveEventTicketImage(prisma, eventId, await squarePicture()), { kind: 'saved' });
+
+    const first = (await bundle())?.ticketImagePath ?? '';
+    assert.equal(first.startsWith(TICKET_IMAGES_DIR) && fs.existsSync(first), true);
+    assert.equal(await hasPicture(), true);
+    assert.equal(JSON.stringify(await listEvents(prisma)).includes('ticketImageFile'), false);
+    assert.equal((await buildTicketPreview(prisma, eventId))?.ticketImagePath, first);
+
+    // Замена: событие смотрит на новый файл, старый удалён.
+    await saveEventTicketImage(prisma, eventId, await squarePicture());
+    const second = (await bundle())?.ticketImagePath ?? '';
+    assert.deepEqual([second !== first, fs.existsSync(first), fs.existsSync(second)], [true, false, true]);
+
+    assert.equal(await removeEventTicketImage(prisma, eventId), true);
+    assert.deepEqual([(await bundle())?.ticketImagePath, fs.existsSync(second), await hasPicture()], [null, false, false]);
+    assert.equal(await removeEventTicketImage(prisma, 2_000_000_000), false);
+    assert.deepEqual(await saveEventTicketImage(prisma, 2_000_000_000, await squarePicture()), { kind: 'rejected', reason: 'EVENT_NOT_FOUND' });
+});
+
+test('deleting an event removes its ticket picture; an event that cannot be deleted keeps it', { skip }, async () => {
+    const empty = await createEvent(prisma, { title: 'Picture only' });
+    await saveEventTicketImage(prisma, empty.id, await squarePicture());
+    const emptyPicture = (await buildTicketPreview(prisma, empty.id))?.ticketImagePath ?? '';
+    assert.equal(fs.existsSync(emptyPicture), true);
+
+    assert.deepEqual(await deleteEvent(prisma, empty.id), { kind: 'ok' });
+    assert.equal(fs.existsSync(emptyPicture), false);
+
+    const { orderId } = await buyThreeSeats();
+    const soldEventId = await eventIdOfOrder(orderId);
+    await saveEventTicketImage(prisma, soldEventId, await squarePicture());
+    const soldPicture = (await buildTicketPreview(prisma, soldEventId))?.ticketImagePath ?? '';
+
+    assert.deepEqual(await deleteEvent(prisma, soldEventId), { kind: 'rejected', reason: 'HAS_ORDERS' });
+    assert.equal(fs.existsSync(soldPicture), true);
+    await removeEventTicketImage(prisma, soldEventId);
 });

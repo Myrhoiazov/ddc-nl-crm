@@ -1,6 +1,7 @@
 import { Prisma, TicketOrderStatus, TicketStatus } from '@prisma/client';
 import { z } from 'zod';
 import { hashTicketingToken } from './hold-token';
+import { ticketImagePath } from './ticket-image.service';
 import { restoreTicketToken } from './ticket.policy';
 import type { PublicTicket, PublicTicketSeat, TicketBundle, TicketEvent, TicketServiceDeps } from './ticket.types';
 
@@ -79,8 +80,11 @@ const restoreTickets = (secret: string, stored: StoredTicket[]): PublicTicket[] 
 interface PaidOrderForBundle {
     number: string;
     locale: string;
+    buyerName: string;
     status: TicketOrderStatus;
     eventSnapshot: Prisma.JsonValue;
+    // Картинка берётся у события, а не из снимка заказа: смена дизайна меняет и уже купленные билеты.
+    session: { event: { ticketImageFile: string | null } };
     items: { ticket: StoredTicket | null }[];
 }
 
@@ -95,7 +99,11 @@ const toPaidTicketBundle = (order: PaidOrderForBundle | null, secret: string): T
 
     const stored = order.items.flatMap((item) => (item.ticket ? [item.ticket] : []));
     const tickets = restoreTickets(secret, stored);
-    return tickets ? { orderNumber: order.number, locale: order.locale, event, tickets } : null;
+    if (!tickets) return null;
+    return {
+        orderNumber: order.number, locale: order.locale, buyerName: order.buyerName,
+        ticketImagePath: ticketImagePath(order.session.event.ticketImageFile), event, tickets,
+    };
 };
 
 const loadPaidTicketBundle = async (
@@ -108,8 +116,10 @@ const loadPaidTicketBundle = async (
         select: {
             number: true,
             locale: true,
+            buyerName: true,
             status: true,
             eventSnapshot: true,
+            session: { select: { event: { select: { ticketImageFile: true } } } },
             items: {
                 // Аннулированные (возвращённые) билеты в комплект не входят.
                 where: { ticket: { is: { status: { not: 'VOID' } } } },

@@ -1,3 +1,4 @@
+import { removeTicketImageFile } from './ticket-image.service';
 import { Prisma, PrismaClient, TicketEventStatus, TicketSessionStatus } from '@prisma/client';
 import { checkPriceCoverage, isSalesWindowValid } from './event.policy';
 import type { UpdateEventInput, UpdateSessionInput } from './manage.schema';
@@ -96,7 +97,7 @@ export const deleteSession = (prisma: PrismaClient, sessionId: number): Promise<
     return OK;
 });
 
-export const deleteEvent = (prisma: PrismaClient, eventId: number): Promise<ManageResult> => runDeletion(prisma, async (tx) => {
+const deleteEventRows = (prisma: PrismaClient, eventId: number): Promise<ManageResult> => runDeletion(prisma, async (tx) => {
     const event = await tx.ticketEvent.findUnique({ where: { id: eventId }, select: { sessions: { select: { id: true } } } });
     if (!event) return rejected('NOT_FOUND');
     const sessionIds = event.sessions.map((session) => session.id);
@@ -105,6 +106,14 @@ export const deleteEvent = (prisma: PrismaClient, eventId: number): Promise<Mana
     await tx.ticketEvent.delete({ where: { id: eventId } });
     return OK;
 });
+
+// Картинка билета удаляется вместе с событием, но только после того, как строки действительно удалены.
+export const deleteEvent = async (prisma: PrismaClient, eventId: number): Promise<ManageResult> => {
+    const event = await prisma.ticketEvent.findUnique({ where: { id: eventId }, select: { ticketImageFile: true } });
+    const result = await deleteEventRows(prisma, eventId);
+    if (result.kind === 'ok' && event?.ticketImageFile) await removeTicketImageFile(event.ticketImageFile);
+    return result;
+};
 
 const sessionForUpdateSelect = {
     status: true,

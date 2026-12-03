@@ -20,6 +20,8 @@ export interface TicketEvent {
     title: string;
     description: string | null;
     status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    // У билетов события есть своя картинка.
+    hasTicketImage: boolean;
     sessions: SessionSummary[];
 }
 

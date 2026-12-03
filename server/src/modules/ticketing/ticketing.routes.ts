@@ -40,6 +40,9 @@ import { requestRefundController, retryRefundController } from './refund.control
 import { blockSessionSeatsController } from './seat-block.controller';
 import { sessionBuyersCsvController, sessionSalesReportController } from './sales-report.controller';
 import { resendTicketsController } from './ticket-delivery.controller';
+import {
+    receiveTicketImage, removeTicketImageController, ticketPreviewController, uploadTicketImageController,
+} from './ticket-design.controller';
 import publicRouter from './public.routes';
 
 // Административный API Ticketing: сессия + CSRF (общая middleware) + явная роль на каждом маршруте.
@@ -73,6 +76,11 @@ router.post('/admin/events/:eventId/sessions', ...staff, asyncHandler(createSess
 router.get('/admin/sessions/:sessionId', ...staff, asyncHandler(getSessionController));
 router.post('/admin/sessions/:sessionId/publish', ...staff, asyncHandler(publishSessionController));
 router.post('/admin/sessions/:sessionId/status', ...staff, asyncHandler(changeSessionStatusController));
+
+// Дизайн билета события: квадратная картинка и предпросмотр готового билета.
+router.post('/admin/events/:eventId/ticket-image', ...staff, receiveTicketImage, asyncHandler(uploadTicketImageController));
+router.delete('/admin/events/:eventId/ticket-image', ...staff, asyncHandler(removeTicketImageController));
+router.get('/admin/events/:eventId/ticket-preview.pdf', ...staff, asyncHandler(ticketPreviewController));
 
 // Ручная блокировка и разблокировка свободных мест сеанса, с причиной и записью в аудит.
 router.post('/admin/sessions/:sessionId/seats/block', ...staff, asyncHandler(blockSessionSeatsController));

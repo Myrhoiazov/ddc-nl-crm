@@ -13,6 +13,7 @@ import { deriveRecoveryToken, hashTicketingToken } from './hold-token';
 import type { TicketBundle } from './ticket.types';
 
 const bundle: TicketBundle = {
+    buyerName: 'Anna de Vries',
     orderNumber: 'T-ABCDEF12',
     event: {
         title: 'Jazz <Night>',

@@ -73,6 +73,7 @@ const EventsContent = () => {
                     onEditEvent={page.editEvent}
                     onSetEventHidden={page.setEventHidden}
                     onDeleteEvent={page.removeEvent}
+                    onRefresh={page.refresh}
                 />
             ))}
             {page.session && (

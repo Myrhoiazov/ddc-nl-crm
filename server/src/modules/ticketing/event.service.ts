@@ -38,13 +38,16 @@ export const listEvents = async (prisma: PrismaClient) => {
             title: true,
             description: true,
             status: true,
+            ticketImageFile: true,
             sessions: { select: sessionSummarySelect, orderBy: { startsAt: 'asc' } },
         },
     });
     const sessionIds = events.flatMap((event) => event.sessions.map((session) => session.id));
     const counts = await countSeatsByStatus(prisma, sessionIds);
-    return events.map((event) => ({
+    // Имя файла наружу не уходит: CRM достаточно знать, есть ли у билета картинка.
+    return events.map(({ ticketImageFile, ...event }) => ({
         ...event,
+        hasTicketImage: Boolean(ticketImageFile),
         sessions: event.sessions.map((session) => ({ ...session, seatCounts: counts.get(session.id) ?? {} })),
     }));
 };

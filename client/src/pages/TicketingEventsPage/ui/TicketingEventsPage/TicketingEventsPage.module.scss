@@ -286,3 +286,14 @@
     border-radius: var(--radius-sm-redesigned);
     gap: 10px;
 }
+
+.ticketDesign {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    background: var(--sidebar-hover-bg-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+    gap: 10px;
+}
