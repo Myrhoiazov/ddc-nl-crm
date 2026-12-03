@@ -7,6 +7,7 @@ import { checkInTicket } from './checkin.service';
 import { createEvent, createSession, publishSession } from './event.service';
 import { createPrismaHoldRepository } from './hold.repository';
 import { createHold } from './hold.service';
+import { getOrderCard, searchOrders } from './order-admin.service';
 import { createOrder } from './order.service';
 import { fakeGateway, settleFakePayment } from './payment.fake-gateway';
 import { expirePendingOrder } from './payment.repository';
@@ -240,4 +241,43 @@ test('a refund the provider did not confirm stays listed for attention until it 
 
     await retryRefund(deps, stuck?.id ?? 0);
     assert.equal((await listAttention(prisma, new Date())).refunds.some((refund) => refund.order.id === orderId), false);
+});
+
+// Поиск и карточка заказа проверяются здесь же: им нужен оплаченный заказ с возвратом и проходом.
+
+test('staff find an order by its number, buyer or ticket code', { skip }, async () => {
+    const { orderId, items } = await buyThreeSeats();
+    const order = await prisma.ticketOrder.findUniqueOrThrow({ where: { id: orderId } });
+    const found = async (query: string) => (await searchOrders(prisma, query)).some((candidate) => candidate.id === orderId);
+
+    assert.equal(await found(order.number.toLowerCase()), true);
+    assert.equal(await found(order.number.slice(2, 8)), true);
+    assert.equal(await found('ANNA@example'), true);
+    assert.equal(await found('de vries'), true);
+    assert.equal(await found((items[0].ticket?.shortCode ?? '').toLowerCase()), true);
+    assert.equal(await found(`no-such-order-${randomUUID()}`), false);
+
+    const [listed] = (await searchOrders(prisma, order.number));
+    assert.equal(listed.session.event.title, 'Refund concert');
+    assert.equal(listed.items.length, 3);
+});
+
+test('an order card tells the whole story of the order without ticket secrets', { skip }, async () => {
+    const { orderId, sessionId, items } = await buyThreeSeats();
+    await requestRefund(deps, { orderId, itemIds: [items[1].id], reason: 'Guest cannot come', actorId: MANAGER });
+    await checkInTicket({ prisma }, { sessionId, code: items[0].ticket?.shortCode ?? '', actorId: 1 });
+
+    const card = await getOrderCard(prisma, orderId);
+
+    assert.deepEqual([card?.order.status, card?.order.subtotalCents, card?.order.feeCents, card?.order.payments[0].status],
+        ['PARTIALLY_REFUNDED', 7500, 150, 'paid']);
+    const kinds = (card?.history ?? []).map((event) => event.kind);
+    for (const kind of ['ORDER_CREATED', 'PAYMENT_STARTED', 'PAID', 'REFUND_REQUESTED', 'REFUND_COMPLETED', 'CHECKED_IN']) {
+        assert.equal(kinds.includes(kind as typeof kinds[number]), true, kind);
+    }
+    assert.equal(kinds[0], 'ORDER_CREATED');
+    assert.equal(kinds.some((kind) => kind.startsWith('EMAIL_')), true);
+    const serialized = JSON.stringify(card);
+    for (const secret of ['accessTokenHash', 'codeHash', 'tokenNonce', 'refundKey']) assert.equal(serialized.includes(secret), false, secret);
+    assert.equal(await getOrderCard(prisma, 2_000_000_000), null);
 });

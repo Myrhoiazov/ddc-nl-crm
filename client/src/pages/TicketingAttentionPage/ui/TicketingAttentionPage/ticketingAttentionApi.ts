@@ -1,4 +1,5 @@
 import { $apiPrivate } from '@/shared/api/api';
+import { RoutePath } from '@/shared/config/routeConfig/routeConfig';
 
 // «Требуют внимания»: заказы на ручном разборе и возвраты, которые Mollie не подтвердила.
 
@@ -76,10 +77,7 @@ export const isProviderFailure = (error: unknown): boolean => (
     (error as { response?: { status?: number } })?.response?.status === HTTP_BAD_GATEWAY
 );
 
-export const formatMoney = (cents: number, currency: string) => new Intl.NumberFormat('nl-NL', {
-    style: 'currency',
-    currency,
-}).format(cents / 100);
+export { formatMoney } from '@/entities/TicketOrder';
 
 export const formatDateTime = (iso: string) => new Intl.DateTimeFormat('ru-RU', {
     day: '2-digit',
@@ -89,3 +87,6 @@ export const formatDateTime = (iso: string) => new Intl.DateTimeFormat('ru-RU', 
 }).format(new Date(iso));
 
 export const sessionText = (session: AttentionSession): string => `${session.event.title} — ${formatDateTime(session.startsAt)}`;
+
+// Заказ целиком — с местами, билетами и историей — открывается в поиске заказов по номеру.
+export const orderLink = (orderNumber: string): string => `${RoutePath.ticketing_orders}?q=${encodeURIComponent(orderNumber)}`;

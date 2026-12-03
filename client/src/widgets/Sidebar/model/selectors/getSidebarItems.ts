@@ -39,6 +39,7 @@ const ticketingGroup: SidebarItemType = {
     children: [
         { path: RoutePath.ticketing_events, Icon: Schedule, text: 'События', iconColor: 'stroke' },
         { path: RoutePath.ticketing_venues, Icon: Company, text: 'Залы', iconColor: 'stroke' },
+        { path: RoutePath.ticketing_orders, Icon: Euro, text: 'Заказы', iconColor: 'stroke' },
         { path: RoutePath.ticketing_check_in, Icon: Students, text: 'Вход', iconColor: 'stroke' },
         { path: RoutePath.ticketing_attention, Icon: Bell, text: 'Требуют внимания', iconColor: 'stroke', badge: 'ticketingAttention' },
     ],

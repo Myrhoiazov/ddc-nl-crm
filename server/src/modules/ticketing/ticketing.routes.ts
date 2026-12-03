@@ -25,8 +25,10 @@ import {
     deleteSeatMapController,
     deleteSessionController,
     deleteVenueController,
+    getOrderCardController,
     listSessionOrdersController,
     renameSeatMapController,
+    searchOrdersController,
     setEventVisibilityController,
     updateEventController,
     updateSessionController,
@@ -67,6 +69,10 @@ router.post('/admin/events/:eventId/sessions', ...staff, asyncHandler(createSess
 router.get('/admin/sessions/:sessionId', ...staff, asyncHandler(getSessionController));
 router.post('/admin/sessions/:sessionId/publish', ...staff, asyncHandler(publishSessionController));
 router.post('/admin/sessions/:sessionId/status', ...staff, asyncHandler(changeSessionStatusController));
+
+// Поиск заказа по номеру, email, имени или коду билета и карточка заказа с историей.
+router.get('/admin/orders', ...staff, asyncHandler(searchOrdersController));
+router.get('/admin/orders/:orderId', ...staff, asyncHandler(getOrderCardController));
 
 router.post('/admin/orders/:orderId/resend', ...staff, asyncHandler(resendTicketsController));
 

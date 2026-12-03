@@ -1,4 +1,5 @@
 import type { SeatCanvasSize, SeatCategory, SeatPosition, SeatState } from '@/entities/TicketSeatMap';
+import type { TicketOrder } from '@/entities/TicketOrder';
 import { $apiPrivate } from '@/shared/api/api';
 
 export type SessionStatus = 'DRAFT' | 'ON_SALE' | 'PAUSED' | 'CLOSED' | 'CANCELLED';
@@ -139,73 +140,10 @@ export const deleteSession = async (sessionId: number) => {
     await $apiPrivate.delete(`${BASE}/sessions/${sessionId}`);
 };
 
-// Причина отказа сервера (HAS_ORDERS, INVALID_SALES_WINDOW, ...) или null для сбоя без причины.
-export const readRejectionReason = (error: unknown): string | null => {
-    const reason = (error as { response?: { data?: { reason?: unknown } } })?.response?.data?.reason;
-    return typeof reason === 'string' ? reason : null;
-};
-
-export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'NEEDS_REVIEW';
-
-export interface SessionOrderItem {
-    id: number;
-    status: 'ACTIVE' | 'CANCELLED' | 'REFUNDED';
-    sectionLabel: string;
-    rowLabel: string;
-    seatLabel: string;
-    categoryName: string;
-    priceCents: number;
-    // Билет выпускается при оплате; shortCode — код для сверки на входе.
-    ticket: { shortCode: string; status: 'VALID' | 'USED' | 'VOID' } | null;
-}
-
-export interface SessionOrder {
-    id: number;
-    number: string;
-    status: OrderStatus;
-    buyerName: string;
-    buyerEmail: string;
-    buyerPhone: string | null;
-    totalCents: number;
-    refundedCents: number;
-    currency: string;
-    createdAt: string;
-    paidAt: string | null;
-    items: SessionOrderItem[];
-    refunds: OrderRefund[];
-}
-
-export interface OrderRefund {
-    id: number;
-    // FAILED — места и билеты сняты, но платёжный провайдер деньги не вернул: возврат нужно повторить.
-    status: 'PENDING' | 'COMPLETED' | 'FAILED';
-    amountCents: number;
-    reason: string;
-    createdAt: string;
-    completedAt: string | null;
-}
-
-export interface RefundRequest {
-    // Пусто — весь заказ.
-    itemIds: number[];
-    reason: string;
-}
-
-// Возврат всегда ручной: менеджер выбирает места и указывает причину.
-export const postRefund = async (orderId: number, request: RefundRequest) => {
-    await $apiPrivate.post(`${BASE}/orders/${orderId}/refunds`, request);
-};
-
-export const postRefundRetry = async (refundId: number) => {
-    await $apiPrivate.post(`${BASE}/refunds/${refundId}/retry`);
-};
+// Заказ и действия над ним живут в сущности TicketOrder; здесь — только список заказов сеанса.
+export { readRejectionReason } from '@/entities/TicketOrder';
 
 export const fetchSessionOrders = async (sessionId: number) => {
-    const { data } = await $apiPrivate.get<{ items: SessionOrder[] }>(`${BASE}/sessions/${sessionId}/orders`);
+    const { data } = await $apiPrivate.get<{ items: TicketOrder[] }>(`${BASE}/sessions/${sessionId}/orders`);
     return data.items;
-};
-
-// Письмо с билетами ставится в очередь и уходит на адрес из заказа.
-export const postResendTickets = async (orderId: number) => {
-    await $apiPrivate.post(`${BASE}/orders/${orderId}/resend`);
 };

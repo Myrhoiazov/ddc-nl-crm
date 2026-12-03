@@ -1,10 +1,11 @@
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppLink } from '@/shared/ui/AppLink/AppLink';
 import { ConfirmButton } from '@/shared/ui/ConfirmButton';
 import { Input } from '@/shared/ui/Input';
 import s from './TicketingAttentionPage.module.scss';
 import {
-    formatDateTime, formatMoney, isProviderFailure, postFullRefund, sessionText, type AttentionPayment, type ReviewOrder,
+    formatDateTime, formatMoney, isProviderFailure, orderLink, postFullRefund, sessionText, type AttentionPayment, type ReviewOrder,
 } from './ticketingAttentionApi';
 
 const MIN_REASON_LENGTH = 3;
@@ -108,7 +109,10 @@ export const ReviewOrderCard = memo(({ order, onChanged }: ReviewOrderCardProps)
     return (
         <li className={s.card}>
             <div className={s.cardHead}>
-                <strong>{`${order.number} · ${formatMoney(order.totalCents, order.currency)}`}</strong>
+                <strong>
+                    <AppLink to={orderLink(order.number)}>{order.number}</AppLink>
+                    {` · ${formatMoney(order.totalCents, order.currency)}`}
+                </strong>
                 <span className={s.muted}>{formatDateTime(order.updatedAt)}</span>
             </div>
             <span>{sessionText(order.session)}</span>

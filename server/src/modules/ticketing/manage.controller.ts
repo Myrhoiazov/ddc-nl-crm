@@ -13,7 +13,8 @@ import {
     type UpdateVenueInput,
 } from './manage.schema';
 import { deleteSeatMap, deleteVenue, renameSeatMap, updateVenue, type VenueManageResult } from './venue-manage.service';
-import { listSessionOrders } from './order-admin.service';
+import { getOrderCard, listSessionOrders, searchOrders } from './order-admin.service';
+import { parseOrderQuery } from './order-history.policy';
 import { parsePositiveId } from './venue.schema';
 import { getSeatMap } from './venue.service';
 
@@ -101,4 +102,16 @@ export const listSessionOrdersController = async (req: Request, res: Response) =
     const sessionId = parsePositiveId(req.params.sessionId);
     const orders = sessionId ? await listSessionOrders(prisma, sessionId) : null;
     return orders ? res.json({ items: orders }) : res.status(HTTP_NOT_FOUND).json({ message: 'Session not found' });
+};
+
+export const searchOrdersController = async (req: Request, res: Response) => {
+    const query = parseOrderQuery(req.query.q);
+    if (!query) return res.status(400).json({ message: 'Search query must be 3 to 100 characters' });
+    return res.json({ items: await searchOrders(prisma, query) });
+};
+
+export const getOrderCardController = async (req: Request, res: Response) => {
+    const orderId = parsePositiveId(req.params.orderId);
+    const card = orderId ? await getOrderCard(prisma, orderId) : null;
+    return card ? res.json(card) : res.status(HTTP_NOT_FOUND).json({ message: 'Order not found' });
 };

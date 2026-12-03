@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmButton } from '@/shared/ui/ConfirmButton';
 import { Input } from '@/shared/ui/Input';
-import s from './TicketingEventsPage.module.scss';
-import {
-    postRefund, postRefundRetry, readRejectionReason, type OrderRefund as Refund, type SessionOrder, type SessionOrderItem,
-} from './ticketingEventsApi';
-import { formatMoney } from './ticketingFormat';
+import { postRefund, postRefundRetry, readRejectionReason } from '../../api/ticketOrderApi';
+import { formatMoney, seatLabel } from '../../lib/orderFormat';
+import type { TicketOrder as SessionOrder, TicketOrderItem as SessionOrderItem, TicketOrderRefund as Refund } from '../../model/types/ticketOrder';
+import s from './OrderCard.module.scss';
 
 // Возврат по заказу: менеджер выбирает места и указывает причину. Автоматических возвратов нет.
 
@@ -19,10 +18,6 @@ export const isRefundable = (item: SessionOrderItem): boolean => item.status ===
 
 export const canRefundOrder = (order: SessionOrder): boolean => (
     (order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED') && order.items.some(isRefundable)
-);
-
-const seatText = (item: SessionOrderItem, rowWord: string, seatWord: string): string => (
-    [item.sectionLabel, `${rowWord} ${item.rowLabel}`, `${seatWord} ${item.seatLabel}`].filter(Boolean).join(', ')
 );
 
 const isProviderFailure = (error: unknown): boolean => (
@@ -60,7 +55,7 @@ const SeatCheckbox = memo(({ item, currency, isChecked, onToggle }: SeatCheckbox
     return (
         <label className={s.refundSeat}>
             <input type="checkbox" checked={isChecked} disabled={!refundable} onChange={() => onToggle(item.id)} />
-            <span>{`${seatText(item, t('ряд'), t('место'))} · ${formatMoney(item.priceCents, currency)}`}</span>
+            <span>{`${seatLabel(item, t('ряд'), t('место'))} · ${formatMoney(item.priceCents, currency)}`}</span>
             {item.ticket?.status === 'USED' && <span className={s.muted}>{t('по билету уже прошли — вернуть нельзя')}</span>}
         </label>
     );

@@ -1,8 +1,9 @@
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppLink } from '@/shared/ui/AppLink/AppLink';
 import { Button } from '@/shared/ui/Button';
 import s from './TicketingAttentionPage.module.scss';
-import { formatDateTime, formatMoney, postRefundRetry, sessionText, type StuckRefund } from './ticketingAttentionApi';
+import { formatDateTime, formatMoney, orderLink, postRefundRetry, sessionText, type StuckRefund } from './ticketingAttentionApi';
 
 interface StuckRefundCardProps {
     refund: StuckRefund;
@@ -30,7 +31,10 @@ export const StuckRefundCard = memo(({ refund, onChanged }: StuckRefundCardProps
     return (
         <li className={s.card}>
             <div className={s.cardHead}>
-                <strong>{`${refund.order.number} · ${formatMoney(refund.amountCents, refund.currency)}`}</strong>
+                <strong>
+                    <AppLink to={orderLink(refund.order.number)}>{refund.order.number}</AppLink>
+                    {` · ${formatMoney(refund.amountCents, refund.currency)}`}
+                </strong>
                 <span className={s.muted}>{formatDateTime(refund.createdAt)}</span>
             </div>
             <span>{sessionText(refund.order.session)}</span>

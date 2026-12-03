@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { buildOrderHistory, type OrderHistoryEvent } from './order-history.policy';
 
 // Заказы сеанса для персонала: кто купил, какие места и какие билеты выпущены.
 // Токены и хеши билетов сюда не попадают — только короткий код для сверки на входе.
@@ -53,4 +54,91 @@ export const listSessionOrders = async (prisma: PrismaClient, sessionId: number)
     if (!session) return null;
     const orders = await prisma.ticketOrder.findMany({ where: { sessionId }, select: sessionOrderSelect });
     return sortSessionOrders(orders);
+};
+
+// Поиск заказа по всему модулю: номер, email, имя покупателя или короткий код билета.
+
+const SEARCH_LIMIT = 50;
+
+const orderSessionSelect = {
+    id: true,
+    startsAt: true,
+    event: { select: { title: true } },
+} as const satisfies Prisma.TicketSessionSelect;
+
+const foundOrderSelect = { ...sessionOrderSelect, session: { select: orderSessionSelect } } as const satisfies Prisma.TicketOrderSelect;
+
+export type FoundOrder = Prisma.TicketOrderGetPayload<{ select: typeof foundOrderSelect }>;
+
+// Номер заказа и код билета хранятся заглавными; имя и email сравнивает без учёта регистра сама MySQL.
+const searchFilter = (query: string): Prisma.TicketOrderWhereInput => {
+    const code = query.toUpperCase();
+    return {
+        OR: [
+            { number: { contains: code } },
+            { buyerEmail: { contains: query } },
+            { buyerName: { contains: query } },
+            { items: { some: { ticket: { shortCode: code } } } },
+        ],
+    };
+};
+
+export const searchOrders = (prisma: PrismaClient, query: string): Promise<FoundOrder[]> => prisma.ticketOrder.findMany({
+    where: searchFilter(query), orderBy: { createdAt: 'desc' }, take: SEARCH_LIMIT, select: foundOrderSelect,
+});
+
+// Карточка заказа: тот же заказ, что в списке, плюс суммы, платежи и лента событий.
+const orderCardSelect = {
+    ...foundOrderSelect,
+    subtotalCents: true,
+    feeCents: true,
+    locale: true,
+    reviewReason: true,
+    cancelledAt: true,
+    items: {
+        orderBy: { seatId: 'asc' },
+        select: { ...sessionOrderSelect.items.select, ticket: { select: { id: true, shortCode: true, status: true, usedAt: true } } },
+    },
+    payments: {
+        orderBy: { id: 'asc' },
+        select: { molliePaymentId: true, status: true, method: true, amountCents: true, mollieMode: true, createdAt: true },
+    },
+    deliveries: {
+        orderBy: { id: 'asc' },
+        select: { type: true, status: true, recipientEmail: true, createdAt: true, sentAt: true, lastError: true },
+    },
+} as const satisfies Prisma.TicketOrderSelect;
+
+type OrderCardRow = Prisma.TicketOrderGetPayload<{ select: typeof orderCardSelect }>;
+
+export interface OrderCard {
+    order: Omit<OrderCardRow, 'deliveries'>;
+    history: OrderHistoryEvent[];
+}
+
+type CardTicket = NonNullable<OrderCardRow['items'][number]['ticket']>;
+
+const ticketsOf = (order: OrderCardRow): CardTicket[] => (
+    order.items.flatMap((item) => (item.ticket ? [item.ticket] : []))
+);
+
+// Отмены прохода записаны в аудит по билету; в ленту они попадают с кодом билета.
+const findUndoneCheckIns = async (prisma: PrismaClient, tickets: CardTicket[]) => {
+    if (tickets.length === 0) return [];
+    const logs = await prisma.ticketAuditLog.findMany({
+        where: { entityType: 'ticket', entityId: { in: tickets.map((ticket) => ticket.id) }, action: 'CHECK_IN_UNDONE' },
+        select: { entityId: true, createdAt: true },
+    });
+    return logs.map((log) => ({
+        createdAt: log.createdAt, shortCode: tickets.find((ticket) => ticket.id === log.entityId)?.shortCode ?? '',
+    }));
+};
+
+export const getOrderCard = async (prisma: PrismaClient, orderId: number): Promise<OrderCard | null> => {
+    const row = await prisma.ticketOrder.findUnique({ where: { id: orderId }, select: orderCardSelect });
+    if (!row) return null;
+    const tickets = ticketsOf(row);
+    const undoneCheckIns = await findUndoneCheckIns(prisma, tickets);
+    const { deliveries, ...order } = row;
+    return { order, history: buildOrderHistory({ ...row, deliveries, tickets, undoneCheckIns }) };
 };

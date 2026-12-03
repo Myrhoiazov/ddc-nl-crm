@@ -3,11 +3,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createReduxStore, ReduxStoreWithManager, StateSchema } from '@/app/providers/StoreProvider';
 import { RoleKey } from '@/entities/Role';
+import { canRefundOrder, isRefundable, type TicketOrder as SessionOrder } from '@/entities/TicketOrder';
 import { $apiPrivate } from '@/shared/api/api';
 import TicketingEventsPage from './TicketingEventsPage';
-import { canRefundOrder, isRefundable } from './OrderRefund';
 import { summarizePaid } from './SessionBuyers';
-import type { SessionDetail, SessionOrder, TicketEvent } from './ticketingEventsApi';
+import type { SessionDetail, TicketEvent } from './ticketingEventsApi';
 import { buildSessionChanges } from './SessionEditForm';
 import { isoToLocalInput, localInputToIso, parsePriceToCents } from './ticketingFormat';
 

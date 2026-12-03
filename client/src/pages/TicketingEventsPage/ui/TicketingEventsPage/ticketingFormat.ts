@@ -1,17 +1,6 @@
 // Форматирование и разбор значений форм страницы событий — чистые функции.
 
-export const formatMoney = (cents: number, currency: string) => new Intl.NumberFormat('nl-NL', {
-    style: 'currency',
-    currency,
-}).format(cents / 100);
-
-export const formatDateTime = (iso: string) => new Intl.DateTimeFormat('ru-RU', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-}).format(new Date(iso));
+export { formatDateTime, formatMoney } from '@/entities/TicketOrder';
 
 // «25», «25,5», «25.50» -> центы; пустое или некорректное значение -> null.
 export const parsePriceToCents = (value: string): number | null => {
