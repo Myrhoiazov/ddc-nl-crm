@@ -74,7 +74,19 @@ export default defineConfig([
         },
     },
     {
-        files: ['config/**/*.js'],
+        files: ['ticket-storefront/src/**/*.ts'],
+        languageOptions: {
+            globals: globals.browser,
+        },
+        rules: {
+            // The public ticket storefront is a standalone bundle with its own NL/EN/RU/UK
+            // dictionaries (src/i18n); it does not load the SPA's i18next runtime or FSD graph.
+            'i18next/no-literal-string': 'off',
+            'denys-fix-fsd-path-plugin/path-checker': 'off',
+        },
+    },
+    {
+        files: ['config/**/*.js', '*/scripts/**/*.mjs'],
         languageOptions: {
             globals: globals.node,
         },

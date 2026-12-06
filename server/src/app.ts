@@ -15,6 +15,7 @@ import { queryStats } from './common/middleware/query-stats.middleware';
 import { logger } from './common/logger';
 import { env } from 'process';
 import { verifyRequestSignature } from './modules/communication/instagram/instagram.controller';
+import { applyStorefrontHeaders } from './modules/ticketing/storefront-static';
 
 dotenv.config();
 const ROOT_DIR = process.cwd();
@@ -90,6 +91,7 @@ app.use(express.static(path.join(ROOT_DIR, 'public'), {
         if (filePath.endsWith(path.join('telegram-admin', 'index.html'))) {
             res.setHeader('Cache-Control', 'no-cache');
         }
+        applyStorefrontHeaders(res, filePath);
     },
 }));
 

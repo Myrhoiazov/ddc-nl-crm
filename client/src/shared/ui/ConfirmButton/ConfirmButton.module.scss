@@ -1,0 +1,11 @@
+.confirm {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.confirmQuestion {
+    font-weight: 600;
+    color: var(--danger-text-redesigned);
+}

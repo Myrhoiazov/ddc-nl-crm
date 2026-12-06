@@ -26,6 +26,11 @@ import { EmailPage } from '@/pages/EmailPage';
 import { PaymentRemindersPage } from '@/pages/PaymentRemindersPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
 import { KnowledgeBasePage } from '@/pages/KnowledgeBasePage';
+import { TicketingVenuesPage } from '@/pages/TicketingVenuesPage';
+import { TicketingEventsPage } from '@/pages/TicketingEventsPage';
+import { TicketingCheckInPage } from '@/pages/TicketingCheckInPage';
+import { TicketingAttentionPage } from '@/pages/TicketingAttentionPage';
+import { TicketingOrdersPage } from '@/pages/TicketingOrdersPage';
 import { AppRoutes, AppRoutesProps, RoutePath } from '@/shared/config/routeConfig/routeConfig';
 
 export const routeConfig: Record<AppRoutes, AppRoutesProps> = {
@@ -182,6 +187,31 @@ export const routeConfig: Record<AppRoutes, AppRoutesProps> = {
     [AppRoutes.NOTIFICATIONS]: {
         path: RoutePath.notifications,
         element: <NotificationsPage />,
+        authOnly: true,
+    },
+    [AppRoutes.TICKETING_VENUES]: {
+        path: RoutePath.ticketing_venues,
+        element: <TicketingVenuesPage />,
+        authOnly: true,
+    },
+    [AppRoutes.TICKETING_EVENTS]: {
+        path: RoutePath.ticketing_events,
+        element: <TicketingEventsPage />,
+        authOnly: true,
+    },
+    [AppRoutes.TICKETING_CHECK_IN]: {
+        path: RoutePath.ticketing_check_in,
+        element: <TicketingCheckInPage />,
+        authOnly: true,
+    },
+    [AppRoutes.TICKETING_ATTENTION]: {
+        path: RoutePath.ticketing_attention,
+        element: <TicketingAttentionPage />,
+        authOnly: true,
+    },
+    [AppRoutes.TICKETING_ORDERS]: {
+        path: RoutePath.ticketing_orders,
+        element: <TicketingOrdersPage />,
         authOnly: true,
     },
     [AppRoutes.NOT_FOUND]: {

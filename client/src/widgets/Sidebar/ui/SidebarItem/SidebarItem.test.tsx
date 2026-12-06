@@ -1,8 +1,10 @@
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { userReducer } from '@/entities/User';
+import { $apiPrivate } from '@/shared/api/api';
+import { refreshSidebarBadges } from '@/shared/lib/sidebarBadge/sidebarBadge';
 import { SidebarItem } from './SidebarItem';
 import { SidebarItemType } from '../../model/types/sidebar';
 
@@ -83,4 +85,34 @@ test('colours a stroke icon through its own modifier class', () => {
     renderItem({ iconColor: 'stroke' });
     expect(screen.getByTestId('icon')).toHaveClass('icon', 'iconStroke');
     expect(screen.getByTestId('icon')).not.toHaveClass('iconFill');
+});
+
+test('shows how many things wait for a decision next to an item with a counter', async () => {
+    const getSpy = jest.spyOn($apiPrivate, 'get').mockResolvedValue({ data: { count: 3 } });
+    renderItem({ badge: 'ticketingAttention' });
+
+    expect(await screen.findByText('3')).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledWith('/ticketing/admin/attention/count');
+    getSpy.mockRestore();
+});
+
+test('shows no counter when nothing waits or the count cannot be loaded', async () => {
+    const getSpy = jest.spyOn($apiPrivate, 'get').mockRejectedValue(new Error('offline'));
+    renderItem({ badge: 'ticketingAttention' });
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalled());
+    expect(screen.queryByLabelText(/Ждут решения/)).not.toBeInTheDocument();
+    getSpy.mockRestore();
+});
+
+test('the counter is read again when a page says something was resolved', async () => {
+    const getSpy = jest.spyOn($apiPrivate, 'get').mockResolvedValueOnce({ data: { count: 2 } }).mockResolvedValueOnce({ data: { count: 1 } });
+    renderItem({ badge: 'ticketingAttention' });
+    expect(await screen.findByText('2')).toBeInTheDocument();
+
+    act(() => refreshSidebarBadges());
+
+    expect(await screen.findByText('1')).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    getSpy.mockRestore();
 });

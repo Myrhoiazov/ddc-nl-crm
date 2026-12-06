@@ -35,6 +35,11 @@ export enum AppRoutes {
     PAYMENT_REMINDERS = 'payment_reminders',
     KNOWLEDGE_BASE = 'knowledge_base',
     NOTIFICATIONS = 'notifications',
+    TICKETING_VENUES = 'ticketing_venues',
+    TICKETING_EVENTS = 'ticketing_events',
+    TICKETING_CHECK_IN = 'ticketing_check_in',
+    TICKETING_ATTENTION = 'ticketing_attention',
+    TICKETING_ORDERS = 'ticketing_orders',
     // last
     NOT_FOUND = 'not_found',
 }
@@ -68,5 +73,10 @@ export const RoutePath: Record<AppRoutes, string> = {
     [AppRoutes.PAYMENT_REMINDERS]: '/payment-reminders',
     [AppRoutes.KNOWLEDGE_BASE]: '/knowledge-base',
     [AppRoutes.NOTIFICATIONS]: '/notifications',
+    [AppRoutes.TICKETING_VENUES]: '/ticketing/venues',
+    [AppRoutes.TICKETING_EVENTS]: '/ticketing/events',
+    [AppRoutes.TICKETING_CHECK_IN]: '/ticketing/check-in',
+    [AppRoutes.TICKETING_ATTENTION]: '/ticketing/attention',
+    [AppRoutes.TICKETING_ORDERS]: '/ticketing/orders',
     [AppRoutes.NOT_FOUND]: '*',
 };

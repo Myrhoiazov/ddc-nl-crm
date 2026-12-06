@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { $apiPrivate } from '@/shared/api/api';
 
-export type NotificationGroup = 'STUDENTS_AND_MOLLIE' | 'SECURITY' | 'EMAIL';
+export type NotificationGroup = 'STUDENTS_AND_MOLLIE' | 'SECURITY' | 'EMAIL' | 'TICKETING';
 
 export interface NotificationSetting {
     key: string;

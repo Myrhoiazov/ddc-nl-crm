@@ -1299,3 +1299,420 @@ by revoking and reissuing the bot token via @BotFather** — the new token has h
 still out there somewhere unaccounted for (an old forgotten script/server is the leading
 suspicion) — worth a wider search (other VPS instances, teammates' machines, old cron jobs) before
 assuming it's something in this codebase.
+
+## Ticketing — срез D
+
+Продолжение спецификации фазы 3 из [плана Ticketing](../docs/ticketing/IMPLEMENTATION_PLAN.md).
+Задачи выполняются в существующей ветке `feat/ticketing` поверх среза C.
+
+1. **D1 · Переходы заказа и места.** Под блокировкой заказа истечение освобождает только его удержанные места. Поздний платёж для `EXPIRED` возвращает все исходные места или переводит заказ в `NEEDS_REVIEW` без частичной продажи. Оплата отменённого заказа требует ручного разбора. Файлы `payment.repository.ts`, `payment.policy.ts` и DB-тесты.
+2. **D2 · Закрытие и сверка.** После дедлайна запросить Mollie и попытаться отменить доступный к отмене платёж. Терминальный неуспех освобождает места. После жёсткого лимита в 60 минут освобождаются зависшие удержания, а незавершённые платежи продолжают сверяться. Повтор создания использует сохранённый ключ в исходном окне оплаты. Файлы `payment-jobs.*`, `payment.service.ts`, адаптер и типы шлюза.
+3. **D3 · Запуск и проверка.** Три независимых флага выключены по умолчанию. Cron запускает очистку hold и закрытие раз в минуту, сверку раз в пять минут. Проверить серверную сборку, `test:ticketing`, `test:ticketing:db` на выделенной MySQL, `test:mollie`, Skylos и корневой `ci`. Браузерная проверка этого среза не требуется, пользовательского интерфейса в диффе D нет. Файлы `ticketing.cron.service.ts`, точка запуска API, env и Compose.
+
+## Ticketing — фаза 4: билеты и доставка
+
+Продолжение [плана Ticketing](../docs/ticketing/IMPLEMENTATION_PLAN.md) в той же ветке
+`feat/ticketing`. PR в `develop` не открывается до готовности всего модуля.
+
+### E1 · Схема билетов и выпуск при оплате
+
+**Description:** добавить модели `Ticket`, `TicketDelivery`, `TicketAuditLog` и аддитивную
+миграцию; выпускать ровно один билет на позицию заказа в той же транзакции, что переводит
+заказ в `PAID`. Opaque-токен билета выводится как HMAC(секрет, `orderItemId || nonce`); в БД
+хранятся только хеш, nonce и версия ключа. Секреты — только через env.
+
+**Acceptance criteria:**
+- [x] Повторный webhook/сверка не создают второй билет: `UNIQUE(orderItemId)` и условный переход заказа.
+- [x] Билет получает `codeHash`, `shortCode`, `status=VALID`, `issuedAt`; PII нет ни в токене, ни в QR.
+- [x] При `NEEDS_REVIEW` билеты не выпускаются, суммы/места остаются без изменений.
+
+**Verification:**
+- [x] Server: `npm run build`, `npm run test:ticketing`, `TICKETING_TEST_DATABASE_URL=... npm run test:ticketing:db`
+- [x] Prisma: `npm run prisma:generate`; обновить `docs/schema.md` и `docs/domain/ticketing.md`
+- [x] Secret scan: `npm run check:skylos`, точечный `skylos` на новых файлах
+
+**Dependencies:** фаза 3 (D1–D3).
+**Files likely touched:** `server/prisma/schema/ticketing.prisma`, новая миграция,
+`server/src/modules/ticketing/ticket.*`, `payment.repository.ts`, `docs/schema.md`, `docs/domain/ticketing.md`.
+**Estimated scope:** M.
+
+### E2 · Статус заказа и PDF билетов покупателю
+
+**Description:** публичные `GET /orders/current/tickets` и `GET /orders/current/tickets.pdf`
+по тому же opaque-токену заказа; PDF создаётся на лету (`pdfkit` + `qrcode`), QR содержит
+только токен билета.
+
+**Acceptance criteria:**
+- [x] Ответ со списком билетов не содержит хешей, коротких кодов и внутренних id.
+- [x] PDF доступен только владельцу токена и только для заказа `PAID`; QR содержит только токен без PII.
+- [x] Несуществующий/чужой токен даёт 404 без утечки существования заказа.
+
+**Verification:**
+- [x] Server: `npm run build`, `npm run test:ticketing`, DB-тесты на выделенной MySQL
+- [ ] Browser QA: не требуется — клиент в этом срезе не меняется
+
+**Dependencies:** E1.
+**Files likely touched:** `server/src/modules/ticketing/ticket.pdf.service.ts`,
+`ticket.policy.ts`, `public.controller.ts`, `public.routes.ts`, тесты.
+**Estimated scope:** M.
+
+### E3 · Email-outbox и доставка с повторами
+
+**Description:** при выпуске билетов создаётся строка `TicketDelivery` (`TICKETS`); фоновый
+задачём под флагом `TICKETING_EMAIL_ENABLED` (по умолчанию выключен) захватывает `PENDING →
+SENDING` условным `updateMany`, отправляет письмо с PDF через SMTP и пишет `SENT`/`FAILED` с
+`nextAttemptAt`. Письма не попадают в общую CRM-почту (`EmailMessage`).
+
+**Acceptance criteria:**
+- [x] Не менее трёх автоматических повторов с задержкой; два запуска подряд не отправляют одно письмо дважды.
+- [x] Ошибка SMTP не откатывает Confirmation заказа и не роняет webhook.
+- [x] Без SMTP-конфигурации outbox остаётся `PENDING`/`FAILED`, а не теряется.
+
+**Verification:**
+- [x] Server: `npm run build`, `npm run test:ticketing`, DB-тесты, `test:ticketing` cron-тесты
+- [x] Config: `.env.example`, `docker-compose.dev.yml`, `docker-compose.prod.yml`
+
+**Dependencies:** E1, E2.
+**Files likely touched:** `ticket-delivery.*`, `ticketing.cron.service.ts`, `ticketing.config.ts`,
+Compose/env, тесты.
+**Estimated scope:** M.
+
+### E4 · Восстановление заказа и повторная отправка
+
+**Description:** `POST /api/v1/ticketing/public/orders/recover` (email + номер заказа +
+Turnstile) всегда отвечает `202` и порождает `RECOVERY_LINK` в outbox; административный
+`POST /api/v1/ticketing/admin/orders/:orderId/resend` (роли `ADMIN`/`MANAGER`) порождает
+`RESEND`. Ссылка на заказ несёт токен во фрагменте URL, не в пути.
+
+**Acceptance criteria:**
+- [x] Ответ одинаков для существующего и несуществующего заказа; rate-limit по IP.
+- [x] Повторная отправка доступна только персоналу, факт записан в `TicketAuditLog`.
+- [x] Письмо восстановления уходит только на email из заказа.
+
+**Verification:**
+- [x] Server: `npm run build`, `npm run test:ticketing`, DB-тесты
+- [ ] Browser QA: не требуется — клиент в этом срезе не меняется
+
+**Dependencies:** E3.
+**Files likely touched:** `public.controller.ts`, `public.routes.ts`, `public.schema.ts`,
+`public.policy.ts`, `ticketing.routes.ts`, `ticket-delivery.*`, тесты.
+**Estimated scope:** S–M.
+
+### Verification plan
+- [ ] Server: `npm run build`; `npm run test:ticketing`; `npm run test:mollie`; root `npm run ci`.
+- [ ] DB: `TICKETING_TEST_DATABASE_URL=mysql://root@127.0.0.1:43126/ddc_ticketing_slice_d npm run test:ticketing:db`.
+- [ ] Config: оба Compose-файла валидны; `npm run check:skylos`.
+- [ ] Review: `code-review` до завершения фазы; browser QA не нужен (изменений клиента нет).
+
+### Risks and mitigations
+| Risk | Impact | Mitigation |
+|---|---|---|
+| B3: канал почты в проде не подтверждён | High | SMTP-транспорт как у invoice-рассылки, за флагом; смена канала — конфигурация одного адаптера |
+| B5: НДС/возвраты не утверждены | Med | Возвраты и `VOID` остаются в фазе 6; суммы уже разделены (`subtotal`/`fee`) |
+| Ротация секрета билетов инвалидирует старые билеты | Med | `tokenVersion` в строке билета; секрет только в env, ротация — отдельная процедура |
+| Токен в URL попадает в логи | Med | Токен во фрагменте, в API — заголовок; в логах только номер заказа |
+
+### Open questions
+- Подтвердить почтовый канал (`SMTP_*` vs `EmailAccount`) перед включением `TICKETING_EMAIL_ENABLED`.
+- Политика возвратов и automatic void билетов — фаза 6, решение владельца.
+
+---
+
+# Implementation Plan: Ticketing — фаза 5, витрина и WordPress
+
+Составлен 2026-11-28. Статус: **F1–F8 сделаны (2026-12-02); дальше F9.** Шорткод — в репозитории темы, ветка `feat/ticket-storefront-shortcode`; на живом WordPress не проверен (XAMPP был выключен). Сайт для встраивания — https://talentcenterddc.nl (отдельная страница с описанием концерта). Телефон покупателя не показываем (решение владельца); адрес условий — `TICKETING_TERMS_URL`, пока не задан. Владелец 2026-12-02 подтвердил R6: витрина в iframe, плагин WordPress только встраивает её. Решения владельца: бандл на чистом TS + esbuild (без Preact), витрина на пути `/tickets/` хоста CRM, `uk` включён.
+
+## Overview
+
+Покупатель открывает страницу сайта, видит событие и карту зала, выбирает места, удерживает их,
+оформляет заказ, платит в Mollie и получает билеты. Витрина — отдельный лёгкий бандл на хосте CRM
+(решение R6), на сайт WordPress она встраивается через iframe и шорткод. Серверный API фаз 1–4
+уже покрывает hold, checkout, статус заказа, билеты, PDF и восстановление; в этой фазе
+дописываются только недостающие публичные чтения.
+
+## Relevant Context
+
+- Публичный API: `server/src/modules/ticketing/public.routes.ts` — `GET /sessions/:id`,
+  `POST /sessions/:id/holds`, `POST /holds/release`, `POST /orders`, `POST /orders/recover`,
+  `GET /orders/current`, `/orders/current/tickets`, `/orders/current/tickets.pdf`. Токен заказа —
+  заголовок `x-ticketing-order-token`. CORS не открыт: витрина обязана жить на том же origin.
+- Образец отдельного бандла: `client/telegram-mini-app/` (esbuild, токены дизайна вынимаются из
+  `client/src/app/styles/themes/*.scss` при сборке, прод-раздача из `client/build/` через
+  frontend-nginx, dev — из `server/public/`).
+- `docker/client/nginx/default.conf` не выставляет ни одного заголовка безопасности и копируется в
+  образ статически — переменных окружения в нём сейчас нет.
+- Сайт: WordPress 6.8.3, Polylang (ru/nl/uk/en), W3 Total Cache; тема — отдельный репозиторий
+  (`docs/ticketing/CURRENT_ARCHITECTURE.md` §7). CSP и кэш прод-сайта не проверены.
+- Требования покупателя B1–B8 и нефункциональные цели — `docs/ticketing/TICKETING_SPECIFICATION.md`
+  §3.1, §4, §5: экран 360 px, клавиатура и ARIA, списочная альтернатива карте, бандл ≤ 150 КБ gzip.
+
+### Чего не хватает на сервере
+
+| Пробел | Почему нужен |
+|---|---|
+| Поиск события по slug со списком публичных сеансов | Шорткод задаёт `event="slug"`, а API знает только числовой id сеанса |
+| Публичная конфигурация (site key Turnstile, версия условий, языки) | Один собранный бандл на все окружения, без ключей в сборке |
+| Локаль `uk` в заказе | На сайте четыре языка, в `OrderLocale` три; у Mollie украинской локали нет → `en` |
+
+### Ключевое решение: как токен заказа переживает оплату
+
+iframe на чужом сайте — сторонний контекст: его хранилище изолировано от страницы верхнего уровня
+того же origin, Safari может его очищать. Mollie нельзя открывать во фрейме. Поэтому:
+
+1. После checkout витрина показывает кнопку «Оплатить» со ссылкой верхнего уровня на собственную
+   страницу `/tickets/pay#order=<токен>`. Явная кнопка нужна, потому что браузер разрешает фрейму
+   менять адрес верхнего окна только по жесту пользователя.
+2. Эта страница уже first-party: кладёт токен в своё хранилище, запрашивает заказ по токену и
+   уходит на `checkoutUrl` из ответа сервера (адрес из URL не берётся — нет открытого редиректа).
+3. `TICKETING_PAYMENT_RETURN_URL` и `TICKETING_ORDER_URL` указывают на страницу результата витрины
+   (верхний уровень, не страница WordPress). Она читает токен из хранилища либо из фрагмента ссылки
+   восстановления и опрашивает сервер.
+4. Если токена нет (оплата завершилась в другом браузере — типично для iDEAL с банковским
+   приложением), страница показывает «билеты отправлены на email» и форму восстановления.
+
+Следствие: страница сайта с шорткодом остаётся статичной, W3 Total Cache ей не мешает, а плагину не
+нужно пробрасывать параметр заказа в iframe.
+
+## Task List
+
+- [x] F1: публичные чтения для витрины (событие по slug, конфигурация, локаль `uk`)
+- [x] F2: каркас бандла, раздача, `frame-ancestors`, страница события
+- [x] F3: карта зала и выбор мест
+- [x] F4: списочный режим и доступность
+- [x] F5: удержание, корзина, таймер, отказ
+- [x] F6: оформление заказа
+- [x] F7: оплата, страница результата и заказа, восстановление
+- [x] F8: встраивание в WordPress
+- [ ] F9: приёмка фазы
+
+### F1 · Публичные чтения для витрины
+
+**Description:** `GET /ticketing/public/events/:slug` отдаёт событие и его публичные сеансы (id,
+время, открыта ли продажа, минимальная цена, число свободных мест); `GET /ticketing/public/config`
+— site key Turnstile, версию условий и список языков. `OrderLocale` получает `uk`.
+
+**Acceptance criteria:**
+- [ ] Событие-черновик и событие без публичных сеансов неотличимы от несуществующего (404).
+- [ ] В ответах нет внутренних полей: статусов `HELD`/`BLOCKED`, id создателя, секретов.
+- [ ] Заказ с `locale: "uk"` создаётся; платёж Mollie для него уходит с локалью `en`.
+- [ ] Оба маршрута под лимитом по IP и флагом `requirePublicSales`.
+
+**Verification:**
+- [ ] Server: `npm run build`, `npm run test:ticketing`, `test:ticketing:db`
+- [ ] Prisma: миграция не нужна (`locale` — `VarChar(5)`)
+
+**Dependencies:** нет.
+**Files likely touched:** `public.routes.ts`, `public.controller.ts`, `public.service.ts`,
+`public.policy.ts`, `order.types.ts`, `order.schema.ts`, `payment.mollie-gateway.ts`, тесты.
+**Estimated scope:** S–M.
+
+### F2 · Каркас бандла и страница события
+
+**Description:** новый пакет `client/ticket-storefront/` по образцу Mini App: сборка в
+`client/build/tickets/` (прод) и `server/public/tickets/` (dev), подключение к `build:prod`.
+nginx отдаёт `/tickets/` с `Content-Security-Policy: frame-ancestors` из переменной окружения.
+Первый экран — событие, площадка, список сеансов; словари NL/EN/RU/UK.
+
+**Acceptance criteria:**
+- [ ] `/tickets/?event=<slug>&lang=nl` показывает событие и сеансы на выбранном языке; неизвестный
+  язык откатывается на `nl`, неизвестное событие — понятное сообщение.
+- [ ] Заголовок `frame-ancestors` стоит только на `/tickets/`; CRM SPA и Mini App не затронуты.
+- [ ] Список разрешённых сайтов задаётся переменной окружения, она добавлена в оба Compose-файла.
+- [ ] Сборка падает, если бандл больше бюджета (150 КБ gzip) или в словаре не хватает ключа.
+- [ ] В бандл не попадает код админки.
+
+**Verification:**
+- [ ] Client: `npm run lint:ts`, `npm test`, typecheck пакета
+- [ ] Config: оба Compose-файла валидны; прод-образ frontend собирается
+- [ ] Browser QA: 360 px и десктоп, светлая и тёмная схема, четыре языка
+
+**Dependencies:** F1.
+**Files likely touched:** `client/ticket-storefront/**` (новое), `client/package.json`,
+`docker/client/nginx/*`, `docker/client/Dockerfile.prod`, `docker-compose.*.yml`, `.env.example`,
+`server/src/app.ts` (dev-раздача).
+**Estimated scope:** M.
+
+### F3 · Карта зала и выбор мест
+
+**Description:** SVG-карта по `canvas` и координатам мест, легенда категорий с ценами, выбор мест
+с лимитом `maxSeatsPerOrder`, собственные pinch-zoom и панорамирование, периодическое обновление
+занятости.
+
+**Acceptance criteria:**
+- [ ] Занятые места не выбираются; статус читается не только по цвету.
+- [ ] На 360 px место попадается пальцем после зума; жесты карты не прокручивают страницу сайта, а
+  прокрутка вне карты работает.
+- [ ] Сверх лимита место не добавляется, показано объяснение.
+- [ ] Место, занятое другим покупателем, после обновления снимается с выбора с уведомлением.
+- [ ] Опрос карты укладывается в лимит 120 запросов в минуту на IP с запасом на общий NAT.
+
+**Verification:**
+- [ ] Client: тесты чистой логики (выбор, лимит, слияние обновлений, геометрия зума)
+- [ ] Browser QA: реальный телефон или эмуляция касаний, зал на 260 мест
+
+**Dependencies:** F2.
+**Files likely touched:** `client/ticket-storefront/src/map/**`, `…/state/**`.
+**Estimated scope:** M.
+
+### F4 · Списочный режим и доступность
+
+**Description:** альтернатива карте — список мест по секциям и рядам с теми же действиями; полное
+управление с клавиатуры и ARIA-метки.
+
+**Acceptance criteria:**
+- [ ] Весь путь выбора проходится без мыши и без карты.
+- [ ] У каждого места метка «секция, ряд, место, категория, цена, статус».
+- [ ] Изменение выбора и таймера объявляется экранному диктору, без повторов каждую секунду.
+- [ ] Переключение карта ↔ список не теряет выбор.
+
+**Verification:**
+- [ ] Client: тесты группировки и навигации
+- [ ] Browser QA: клавиатура, VoiceOver, автоматическая проверка axe без серьёзных нарушений
+
+**Dependencies:** F3.
+**Files likely touched:** `client/ticket-storefront/src/list/**`, `…/a11y/**`.
+**Estimated scope:** S–M.
+
+### F5 · Удержание, корзина, таймер, отказ
+
+**Description:** «Продолжить» создаёт hold на все выбранные места с `requestKey`; корзина
+показывает места и сумму; таймер идёт от `expiresAt`; «Отменить» освобождает места сразу.
+
+**Acceptance criteria:**
+- [ ] Удерживаются все места или ни одного; при 409 показано, какие заняты, выбор исправляется.
+- [ ] Повтор запроса после обрыва сети возвращает тот же hold, а не конфликт с самим собой.
+- [ ] Перезагрузка фрейма восстанавливает hold (ключ запроса и места — в URL), а не теряет места.
+- [ ] По истечении таймера покупатель возвращается к карте с объяснением; карта обновлена.
+- [ ] Таймер считается от серверного `expiresAt` и не уплывает в фоновой вкладке.
+
+**Verification:**
+- [ ] Client: тесты машины состояний и таймера с подменой часов
+- [ ] Browser QA: два окна на одни места; обрыв сети; истечение
+
+**Dependencies:** F3.
+**Files likely touched:** `client/ticket-storefront/src/cart/**`, `…/api.ts`, `…/state/**`.
+**Estimated scope:** M.
+
+### F6 · Оформление заказа
+
+**Description:** форма (имя, email, согласие с условиями), Turnstile, checkout, показ серверной
+суммы и кнопка перехода к оплате.
+
+**Acceptance criteria:**
+- [ ] Сумма на экране — из ответа сервера, со сбором отдельной строкой, если он не нулевой.
+- [ ] Ошибки различимы для покупателя: истёкшее удержание (410), закрытая продажа (409), captcha
+  (403), лимит (429), недоступная оплата (503); введённые данные не теряются.
+- [ ] Повторная отправка формы не создаёт второй заказ.
+- [ ] Без настроенного Turnstile (разработка) форма работает.
+
+**Verification:**
+- [ ] Client: тесты валидации и сопоставления ошибок
+- [ ] Browser QA: все ветки ошибок, автозаполнение на телефоне
+
+**Dependencies:** F5, F1.
+**Files likely touched:** `client/ticket-storefront/src/checkout/**`.
+**Estimated scope:** S–M.
+
+### F7 · Оплата, страница результата и заказа, восстановление
+
+**Description:** страницы верхнего уровня `/tickets/pay`, `/tickets/order` по схеме из «Ключевого
+решения»; опрос статуса; билеты и PDF; форма восстановления (B7); приём ссылки из письма E4.
+
+**Acceptance criteria:**
+- [ ] Статус на странице — только с сервера; параметры URL его не определяют.
+- [ ] Пока платёж обрабатывается — ожидание с автообновлением и разумным пределом опроса.
+- [ ] Оплаченный заказ показывает билеты и скачивание PDF; неоплаченный в срок — ссылку на оплату;
+  истёкший, отменённый и `NEEDS_REVIEW` — понятные сообщения без технических кодов.
+- [ ] Ссылка из письма восстановления открывает заказ, после чего токен убирается из адресной строки.
+- [ ] Без токена страница не показывает данных заказа и предлагает восстановление; ответ формы
+  одинаков для существующего и несуществующего заказа.
+- [ ] Токен не попадает в путь, query и логи.
+
+**Verification:**
+- [ ] Client: тесты машины состояний результата и разбора фрагмента
+- [ ] Browser QA: оплата в тестовом режиме Mollie; возврат в другом браузере; Safari
+
+**Dependencies:** F6; E4 (готово).
+**Files likely touched:** `client/ticket-storefront/src/order/**`, `…/pay/**`, `.env.example`
+(значения по умолчанию для `TICKETING_PAYMENT_RETURN_URL` / `TICKETING_ORDER_URL` в описании).
+**Estimated scope:** M.
+
+### F8 · Встраивание в WordPress
+
+**Description:** протокол авто-высоты через `postMessage` с проверкой origin; тестовая
+хост-страница в этом репозитории; шорткод `[ddc_tickets event="…" lang="…"]` в репозитории темы
+(язык по умолчанию — из Polylang); запасная прямая ссылка на полноэкранную витрину.
+
+**Acceptance criteria:**
+- [ ] Фрейм подстраивает высоту без внутренней полосы прокрутки и без дёрганья страницы.
+- [ ] Сообщения принимаются только от разрешённых origin в обе стороны.
+- [ ] Страница с шорткодом открывается из кэша W3 Total Cache и работает.
+- [ ] Сайт вне списка `frame-ancestors` встроить витрину не может.
+- [ ] Прямая ссылка работает без плагина.
+
+**Verification:**
+- [ ] Browser QA: локальная копия сайта, четыре языка, телефон
+- [ ] Проверка заголовков прод-сайта (CSP, `X-Frame-Options`) до выкладки плагина
+- [ ] Изменения темы — отдельная ветка и PR в её репозитории, по её правилам
+
+**Dependencies:** F2 (каркас); полная проверка — после F7.
+**Files likely touched:** `client/ticket-storefront/src/embed/**`, `docs/ticketing/` (контракт
+встраивания); вне репозитория — шорткод темы.
+**Estimated scope:** S–M.
+
+### F9 · Приёмка фазы
+
+**Description:** сквозная проверка сценариев B1–B8, документация и ревью.
+
+**Acceptance criteria:**
+- [ ] B1–B8 пройдены на 360 px и десктопе на четырёх языках.
+- [ ] Бандл в бюджете; серьёзных нарушений доступности нет.
+- [ ] Обновлены `docs/domain/ticketing.md`, `CONTEXT.md`, `.env.example`, `IMPLEMENTATION_PLAN.md`.
+
+**Verification:**
+- [ ] Root `npm run ci`; `npm run check:skylos`; `code-review`
+- [ ] `npm run graphify:specs` — новый клиентский пакет (в этой среде нет `python` в PATH)
+- [ ] PR в `develop` не открывается до готовности всего модуля
+
+**Dependencies:** F1–F8.
+**Estimated scope:** S.
+
+## Verification Plan
+
+- [ ] Checks: server `build` + `test:ticketing` + `test:ticketing:db`; client `lint:ts` + `npm test`;
+  root `npm run ci`.
+- [ ] Browser QA: после F2, F3, F5, F7, F8 — телефон 360 px, десктоп, Safari.
+- [ ] Review: `code-review` перед закрытием фазы.
+- [ ] Автоматические E2E с имитацией Mollie — фаза 7, здесь не делаются.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Хранилище фрейма недоступно или очищается | High | Токен не хранится во фрейме: переход через first-party страницу `/tickets/pay`; hold восстанавливается по ключу из URL |
+| Браузер блокирует переход верхнего окна из фрейма | High | Явная кнопка-ссылка `target="_top"`, без автоперехода после асинхронного ответа |
+| iDEAL возвращает покупателя в другой браузер | Med | Страница без токена не ошибается, а объясняет и предлагает восстановление; билеты уходят письмом |
+| Turnstile не работает во фрейме на новом домене | Med | Домен витрины добавляется в виджет Turnstile; проверка в F6 до остальных работ по форме |
+| Жесты карты конфликтуют с прокруткой сайта | Med | Собственный pinch-zoom в границах карты; ранний прототип на телефоне в F3 |
+| Опрос карты упирается в лимит на общем IP | Med | Редкий опрос, пауза в фоновой вкладке; при 429 — увеличение интервала |
+| CSP или кэш прод-сайта ломают встраивание | Med | Проверка заголовков до F8; запасная прямая ссылка |
+| `frame-ancestors` заденет CRM SPA | High | Заголовок только в `location /tickets/`; проверка, что админка и Mini App открываются |
+| Бандл не укладывается в 150 КБ | Low | Бюджет в сборке с первого дня |
+| Карта витрины и карта админки расходятся | Low | Общая геометрия берётся из ответа API, а не дублируется в клиентах |
+| Письма с билетами только на английском | Low | Вне этой фазы; записано как открытый вопрос |
+
+## Open Questions
+
+1. **Стек бандла.** Рекомендую Preact + esbuild в отдельном пакете: карта, корзина и таймер —
+   существенное состояние, на чистом TS (как Mini App) это станет хрупким, а React с общим webpack
+   протащит в витрину инфраструктуру админки. Это новая зависимость — нужно согласие.
+2. **Домен витрины.** `tickets.<домен сайта>` или путь `/tickets/` на текущем хосте CRM? План
+   работает с обоими; от ответа зависят `frame-ancestors`, настройка Turnstile и адреса возврата.
+3. **Украинский язык.** Включать `uk` сразу (рекомендую — сайт четырёхъязычный) или остаться на
+   NL/EN/RU, как в плане реализации?
+4. **Условия продажи.** Нужен адрес страницы условий и их версия; блокер B5 (цены, НДС, сборы) не
+   закрыт — на вёрстку не влияет, на пробную продажу влияет.
+5. **Телефон покупателя** — показывать поле (API его принимает как необязательное) или нет?
+6. **Тестовый ключ Mollie** нужен к F7 для проверки оплаты.
+7. **Язык писем** с билетами и ссылкой восстановления — сейчас только английский; переводить в
+   этой фазе или позже?

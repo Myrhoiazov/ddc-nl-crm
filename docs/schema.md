@@ -21,6 +21,7 @@
 | `payment-reminder.prisma` | Напоминания об оплате                           |
 | `schedule.prisma`        | Расписание, группы, хореографы, залы             |
 | `telegram-notification.prisma` | Включатели Telegram-уведомлений            |
+| `ticketing.prisma`      | Ticketing: залы, сеансы, инвентарь мест, hold    |
 | `user.prisma`            | Пользователи, сессии, безопасность, 2FA          |
 
 ---
@@ -360,7 +361,7 @@ OAuth-аккаунт Mollie пользователя (шифрованные acc
 
 ## user.prisma — пользователи и безопасность
 
-### Enum UserRole: ADMIN | MANAGER | DOCTOR
+### Enum UserRole: ADMIN | MANAGER
 ### Enum TwoFactorChannel: EMAIL | TELEGRAM (зарезервирован, не реализован)
 ### Enum LoyaltyLevel: BRONZE | SILVER | GOLD | PLATINUM
 ### Enum AuthSecurityEventType: LOGIN_SUCCEEDED | LOGIN_FAILED | LOGIN_BLOCKED | LOGIN_TELEGRAM_SUCCEEDED | LOGIN_TELEGRAM_FAILED | TELEGRAM_LINKED | TELEGRAM_UNLINKED | LOGOUT | PASSWORD_CHANGED | PASSWORD_RESET | SESSION_CREATED | SESSION_ROTATED | SESSION_REVOKED | SESSION_REUSE_DETECTED | ROLE_CHANGED | ACCOUNT_CREATED | ACCOUNT_DISABLED | ACCOUNT_ENABLED | ACCOUNT_DELETED | TWO_FACTOR_REQUIRED | TWO_FACTOR_SUCCEEDED | TWO_FACTOR_FAILED | TWO_FACTOR_LOCKED | TWO_FACTOR_RESENT | TRUSTED_DEVICE_CREATED | TRUSTED_DEVICE_REVOKED
@@ -444,3 +445,140 @@ providerUserId — стабильный OIDC subject от провайдера, 
 значение по умолчанию.
 - Поля: key String @id (ключ типа, например `MOLLIE_PAYMENT`); enabled Boolean; updatedById Int?; createdAt; updatedAt
 - Связи: updatedBy -> User? (SetNull)
+
+---
+
+## ticketing.prisma — билеты: залы, сеансы, инвентарь, заказы
+
+Модуль Ticketing (`server/src/modules/ticketing/`). Проектные решения и обоснования —
+`docs/ticketing/DATABASE_DESIGN.md`. Билеты и outbox доставки добавлены; check-in и возвраты
+появятся отдельными миграциями.
+
+### Enum TicketSeatMapStatus: DRAFT | PUBLISHED | ARCHIVED
+### Enum TicketEventStatus: DRAFT | PUBLISHED | ARCHIVED
+### Enum TicketSessionStatus: DRAFT | ON_SALE | PAUSED | CLOSED | CANCELLED
+### Enum TicketSeatStatus: AVAILABLE | HELD | SOLD | BLOCKED
+### Enum TicketHoldStatus: ACTIVE | CONVERTED | RELEASED | EXPIRED
+### Enum TicketOrderStatus: PENDING_PAYMENT | PAID | CANCELLED | EXPIRED | REFUNDED | PARTIALLY_REFUNDED | NEEDS_REVIEW
+### Enum TicketOrderItemStatus: ACTIVE | CANCELLED | REFUNDED
+### Enum TicketPaymentMode: TEST | LIVE
+### Enum TicketPaymentEventSource: WEBHOOK | RECONCILE | RETURN
+### Enum TicketStatus: VALID | USED | VOID
+### Enum TicketRefundStatus: PENDING | COMPLETED | FAILED
+### Enum TicketCheckInResult: OK | ALREADY_USED | VOID | WRONG_SESSION | NOT_FOUND
+### Enum TicketDeliveryType: TICKETS | RESEND | REFUND_NOTICE | RECOVERY_LINK
+### Enum TicketDeliveryStatus: PENDING | SENDING | SENT | FAILED
+
+### TicketVenue (таблица `ticket_venues`)
+Площадка.
+- Поля: id; name; address?; city?; isActive; createdAt; updatedAt
+- Связи: seatMaps -> TicketSeatMap[]
+
+### TicketSeatMap (таблица `ticket_seat_maps`)
+Версия схемы зала. `PUBLISHED` не редактируется: правка — это новая `DRAFT`-версия.
+- Поля: id; venueId; version; status; name; canvas Json?; publishedAt?; publishedById?; createdAt; updatedAt
+- Уникальность: (venueId, version)
+- Связи: venue -> TicketVenue (Restrict); publishedBy -> User? (SetNull); categories; seats; sessions
+
+### TicketSeatCategory (таблица `ticket_seat_categories`)
+Ценовая категория мест внутри версии схемы.
+- Поля: id; seatMapId; code; name; colorSlot (1–8, слот палитры `--style-N-*-redesigned`); sortOrder
+- Уникальность: (seatMapId, code). CHECK: colorSlot между 1 и 8
+- Связи: seatMap -> TicketSeatMap (Cascade)
+
+### TicketSeat (таблица `ticket_seats`)
+Место на схеме зала.
+- Поля: id; seatMapId; categoryId; sectionLabel; rowLabel; seatLabel; x; y; rotation; isAccessible; isDefaultBlocked
+- Уникальность: (seatMapId, sectionLabel, rowLabel, seatLabel)
+- Связи: seatMap -> TicketSeatMap (Cascade); category -> TicketSeatCategory (Restrict)
+
+### TicketEvent (таблица `ticket_events`)
+Событие (концерт).
+- Поля: id; slug @unique; title; description?; posterUrl?; ticketImageFile? (имя файла картинки билета в закрытом каталоге `private-uploads/ticket-images`; null — билет без картинки); refundPolicyUrl? (HTTPS-ссылка на политику возвратов события; null — витрина берёт `TICKETING_REFUND_POLICY_URL`); businessBrandId?; status; createdById?; createdAt; updatedAt
+- Связи: businessBrand -> BusinessBrand? (SetNull); createdBy -> User? (SetNull); sessions
+
+### TicketSession (таблица `ticket_sessions`)
+Сеанс события, привязанный к конкретной версии схемы зала.
+- Поля: id; eventId; seatMapId; startsAt; doorsAt?; salesStartAt?; salesEndAt?; status; holdTtlSeconds (600); maxSeatsPerOrder (8); currency (EUR); inventoryGeneratedAt?; createdAt; updatedAt
+- Связи: event -> TicketEvent (Restrict); seatMap -> TicketSeatMap (Restrict); prices; seats; holds; tickets
+
+### TicketSessionPrice (таблица `ticket_session_prices`)
+Цена категории в сеансе, в центах.
+- Ключ: (sessionId, categoryId). CHECK: priceCents >= 0
+- Связи: session -> TicketSession (Cascade); category -> TicketSeatCategory (Restrict)
+
+### TicketSessionSeat (таблица `ticket_session_seats`)
+Инвентарь: ровно одна строка на место сеанса. Первичный ключ `(sessionId, seatId)` — инвариант
+«одна активная аллокация на сеанс/место».
+- Поля: sessionId; seatId; status; holdId?; orderItemId? @unique; priceCents; blockReason?; version; updatedAt
+- CHECK (вручную в SQL миграции, Prisma их не описывает): `HELD` ⇒ holdId задан и orderItemId пуст;
+  `SOLD` ⇒ orderItemId задан; `AVAILABLE`/`BLOCKED` ⇒ оба пусты; priceCents >= 0
+- Связи: session -> TicketSession (Restrict); seat -> TicketSeat (Restrict); hold -> TicketHold? (Restrict,
+  onUpdate Restrict — MySQL не допускает CHECK по колонке внешнего ключа с каскадным действием);
+  orderItem -> TicketOrderItem? (Restrict, onUpdate Restrict — по той же причине)
+
+### TicketHold (таблица `ticket_holds`)
+Временное удержание мест покупателем до оформления заказа.
+- Поля: id; sessionId; tokenHash @unique (SHA-256 opaque-токена, сам токен не хранится); status; expiresAt; seatCount; clientIpHash?; createdAt; releasedAt?
+- Связи: session -> TicketSession (Restrict); seats -> TicketSessionSeat[]; order -> TicketOrder?
+
+### TicketOrder (таблица `ticket_orders`)
+Заказ покупателя. Покупатель хранится в самом заказе, не в `Client`/`Customer`.
+- Поля: id; number @unique (случайный, вида `T-XXXXXXXX`); accessTokenHash @unique (SHA-256 токена доступа покупателя); sessionId; holdId @unique (один заказ на hold); buyerName; buyerEmail; buyerPhone?; locale (nl); subtotalCents; feeCents (0); totalCents; currency (EUR); refundedCents (0); status (PENDING_PAYMENT); paymentDeadlineAt; paidAt?; cancelledAt?; reviewReason?; eventSnapshot Json; termsAcceptedAt; termsVersion; createdAt; updatedAt
+- Индексы: (buyerEmail); (sessionId, status); (status, paymentDeadlineAt)
+- CHECK (вручную в SQL): totalCents = subtotalCents + feeCents; 0 <= refundedCents <= totalCents
+- Связи: session -> TicketSession (Restrict); hold -> TicketHold (Restrict); items; payments; deliveries
+
+### TicketOrderItem (таблица `ticket_order_items`)
+Позиция заказа — одно место. Подписи места, категория и цена — снимки на момент покупки.
+- Поля: id; orderId; sessionId; seatId; sectionLabel; rowLabel; seatLabel; categoryName; priceCents; status (ACTIVE)
+- Уникальность: (orderId, seatId). CHECK: priceCents >= 0
+- Связи: order -> TicketOrder (Restrict); seat -> TicketSeat (Restrict); sessionSeat -> TicketSessionSeat?; ticket?
+
+### TicketPayment (таблица `ticket_payments`)
+Платёж Mollie по заказу. Строка и ключ идемпотентности создаются до обращения к Mollie.
+- Поля: id; orderId; molliePaymentId? @unique; idempotencyKey @unique; status (`CREATED`, далее нормализованный статус Mollie); amountCents; currency; method?; checkoutUrl?; mollieExpiresAt?; paidAt?; refundedCents (0); chargedBackCents (0); lastSyncedAt?; mollieMode; createdAt; updatedAt
+- Индексы: (orderId); (status, lastSyncedAt). CHECK: суммы неотрицательны
+- Связи: order -> TicketOrder (Restrict)
+
+### TicketPaymentEvent (таблица `ticket_payment_events`)
+Журнал сигналов о платеже (webhook, сверка, возврат покупателя на сайт). Без dedupe-ключа:
+идемпотентность обеспечивают условные переходы состояния заказа.
+- Поля: id; molliePaymentId; source; observedStatus?; payload Json?; outcome?; errorMessage?; receivedAt; processedAt?
+- Индекс: (molliePaymentId, receivedAt)
+
+### Ticket (таблица `tickets`)
+Один билет на позицию заказа. Сам opaque-токен не хранится: в БД только SHA-256 токена,
+короткий код для ручного ввода, nonce и версия ключа. Токен выводится заново из секрета окружения.
+- Поля: id; orderItemId @unique; sessionId; codeHash @unique (SHA-256, CHAR(64)); shortCode @unique (8 символов); tokenNonce (CHAR(32)); tokenVersion (1); status (VALID); issuedAt; usedAt?; usedById?; voidedAt?; voidReason?; createdAt
+- Индекс: (sessionId, status)
+- Связи: orderItem -> TicketOrderItem (Restrict, onUpdate Restrict); session -> TicketSession (Restrict)
+
+### TicketRefund (таблица `ticket_refunds`)
+Возврат по заказу, целиком или за часть мест; создаётся менеджером вручную. `refundKey` уходит
+в Mollie как metadata, по нему повтор находит уже созданный возврат. `TicketOrderItem.refundId`
+указывает, каким возвратом снята позиция.
+- Поля: id; orderId; refundKey (unique); status (PENDING); amountCents; currency (EUR); reason; mollieRefundId?; lastError?; createdById?; createdAt; completedAt?
+- Индексы: (orderId); (status)
+- Связи: order -> TicketOrder (Restrict); items -> TicketOrderItem[]
+
+### TicketCheckInAttempt (таблица `ticket_check_in_attempts`)
+Журнал каждого сканирования билета на входе, включая неудачные. Сам код не хранится — он равен
+билету; `ticketId` пуст, когда код не опознан.
+- Поля: id; ticketId?; sessionId; result; scannedById?; createdAt
+- Индексы: (sessionId, createdAt); (ticketId)
+- Связи: ticket -> Ticket? (SetNull); session -> TicketSession (Cascade)
+
+### TicketDelivery (таблица `ticket_deliveries`)
+Outbox писем о билетах. Строка создаётся в транзакции подтверждения заказа; отправка захватывает
+`PENDING → SENDING` условным `updateMany`, сетевой вызов идёт вне транзакции.
+- Поля: id; orderId; type; status (PENDING); recipientEmail; subject?; attempts (0); nextAttemptAt; lastError?; sentAt?; createdById?; createdAt
+- Индексы: (status, nextAttemptAt); (orderId)
+- Связи: order -> TicketOrder (Restrict)
+
+### TicketAuditLog (таблица `ticket_audit_logs`)
+Журнал действий персонала с билетами и заказами; PII хранится только в JSON-снимках, если она
+необходима для разбора конкретного действия.
+- Поля: id; entityType; entityId; action; oldValues Json?; newValues Json?; actorId?; createdAt
+- Индекс: (entityType, entityId, createdAt)
+

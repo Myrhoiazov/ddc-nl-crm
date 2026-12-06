@@ -1,0 +1,95 @@
+.page {
+    width: 100%;
+    max-width: 860px;
+}
+
+.subtitle {
+    color: var(--sidebar-text-redesigned);
+    margin-top: 4px;
+}
+
+.muted {
+    font-size: 13px;
+    color: var(--sidebar-text-redesigned);
+}
+
+.error {
+    font-size: 14px;
+    color: var(--danger-text-redesigned);
+}
+
+.search {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    gap: 12px;
+}
+
+/* Поле поиска занимает всю ширину рядом с кнопкой. */
+.search > :first-child {
+    flex: 1;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 12px;
+    list-style: none;
+}
+
+.list > li {
+    background: var(--sidebar-bg-redesigned);
+}
+
+.session {
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+}
+
+.history {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.facts {
+    display: grid;
+    margin: 0;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 4px 14px;
+    grid-template-columns: auto 1fr;
+
+    dt {
+        color: var(--sidebar-text-redesigned);
+    }
+
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.timeline {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    background: var(--sidebar-hover-bg-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+    gap: 6px;
+    list-style: none;
+}
+
+.timelineRow {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+}

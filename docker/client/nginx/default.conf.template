@@ -1,0 +1,41 @@
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # webpack output has no /static/ prefix (publicPath "/", hashed filenames
+    # directly at build root plus a css/ subfolder) — match by extension instead.
+    location ~* \.(?:js|css|svg|png|jpg|jpeg|gif|ico|webp|woff2?)$ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Витрина билетов встраивается на сайт через iframe. Список сайтов, которым это разрешено,
+    # задаёт TICKETING_FRAME_ANCESTORS; шаблон подставляет его при старте контейнера.
+    # Заголовок стоит только здесь: CRM SPA и Mini App он не затрагивает.
+    location = /tickets {
+        absolute_redirect off;
+        return 301 /tickets/;
+    }
+
+    # Скрипт для страницы сайта, которая встраивает витрину. Имя без хеша (его подключает шорткод
+    # WordPress), поэтому кэш короткий, а не годовой, как у остальной статики.
+    location = /tickets/embed.js {
+        add_header Cache-Control "public, max-age=300";
+        try_files $uri =404;
+    }
+
+    location /tickets/ {
+        add_header Content-Security-Policy "frame-ancestors ${TICKETING_FRAME_ANCESTORS}" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cache-Control "no-cache";
+        try_files $uri /tickets/index.html;
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

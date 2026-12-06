@@ -34,6 +34,8 @@ RUN npx prisma generate --schema ./prisma/schema
 
 COPY --from=build /app/build ./build
 COPY --from=build /app/scripts ./scripts
+# Static files the server reads at runtime (the logo printed on tickets).
+COPY assets ./assets
 
 RUN mkdir -p \
     public/upload/clients \

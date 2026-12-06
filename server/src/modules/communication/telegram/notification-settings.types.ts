@@ -10,11 +10,12 @@ export const TELEGRAM_NOTIFICATION_KEYS = {
     MOLLIE_CUSTOMER_DELETED: 'MOLLIE_CUSTOMER_DELETED',
     MOLLIE_MANDATE: 'MOLLIE_MANDATE',
     MOLLIE_SUBSCRIPTION: 'MOLLIE_SUBSCRIPTION',
+    TICKETING_ATTENTION: 'TICKETING_ATTENTION',
 } as const;
 
 export type TelegramNotificationKey = typeof TELEGRAM_NOTIFICATION_KEYS[keyof typeof TELEGRAM_NOTIFICATION_KEYS];
 
-export type TelegramNotificationGroup = 'STUDENTS_AND_MOLLIE' | 'SECURITY' | 'EMAIL';
+export type TelegramNotificationGroup = 'STUDENTS_AND_MOLLIE' | 'SECURITY' | 'EMAIL' | 'TICKETING';
 
 // GROUP_CHAT is the shared TELEGRAM_CHAT_ID group; EMAIL_PRIVATE_CHAT is the single admin's
 // private chat with the bot (TELEGRAM_EMAIL_NOTIFY_CHAT_ID).
