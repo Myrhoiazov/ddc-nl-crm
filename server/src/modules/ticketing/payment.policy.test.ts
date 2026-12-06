@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    decideOrderAction, findPaymentMismatch, fromMollieAmount, toMollieAmount, toMollieLocale,
+    decideOrderAction, findEnvironmentMismatch, findPaymentMismatch, fromMollieAmount, toMollieAmount, toMollieLocale,
 } from './payment.policy';
 import type { RemotePayment } from './payment.types';
 
@@ -35,6 +35,28 @@ test('a paid payment confirms only with matching metadata, amount, currency and 
 
 test('a chargeback sends a paid order for review', () => {
     assert.deepEqual(decideOrderAction('PAID', { ...paid, chargedBackCents: 1250 }, null), {
+        kind: 'REVIEW', reason: 'CHARGEBACK',
+    });
+});
+
+test('a payment made in another mode never confirms an order that is still waiting for it', () => {
+    for (const status of ['PENDING_PAYMENT', 'EXPIRED', 'CANCELLED']) {
+        assert.equal(findEnvironmentMismatch(status, 'TEST', 'LIVE'), 'MODE_MISMATCH');
+        assert.equal(findEnvironmentMismatch(status, 'TEST', 'TEST'), null);
+    }
+});
+
+test('switching the environment mode leaves already confirmed orders alone', () => {
+    for (const status of ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']) {
+        const mismatch = findEnvironmentMismatch(status, 'TEST', 'LIVE');
+        assert.equal(mismatch, null);
+        assert.deepEqual(decideOrderAction(status, paid, mismatch), { kind: 'NONE' });
+    }
+});
+
+test('a chargeback on an order paid in another mode is still reported as a chargeback', () => {
+    const mismatch = findEnvironmentMismatch('PAID', 'TEST', 'LIVE');
+    assert.deepEqual(decideOrderAction('PAID', { ...paid, chargedBackCents: 1250 }, mismatch), {
         kind: 'REVIEW', reason: 'CHARGEBACK',
     });
 });

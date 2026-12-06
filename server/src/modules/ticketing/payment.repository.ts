@@ -8,7 +8,7 @@ import {
     TicketStatus,
 } from '@prisma/client';
 import { INVENTORY_TX_OPTIONS } from './hold.repository';
-import { decideOrderAction, findPaymentMismatch, isTerminalPaymentFailure } from './payment.policy';
+import { decideOrderAction, findEnvironmentMismatch, findPaymentMismatch, isTerminalPaymentFailure } from './payment.policy';
 import type {
     OrderAction,
     PaymentMode,
@@ -287,7 +287,7 @@ const applyInTransaction = async (
     if (!order) return 'UNKNOWN_PAYMENT';
 
     const mismatch = findPaymentMismatch({ ...payment, mode: payment.mollieMode }, remote)
-        ?? (payment.mollieMode === context.expectedMode ? null : 'MODE_MISMATCH');
+        ?? findEnvironmentMismatch(order.status, payment.mollieMode, context.expectedMode);
     if (!mismatch) await updateObservedPayment(tx, payment.id, remote, context.now);
     const action = decideOrderAction(order.status, remote, mismatch);
     return applyOrderAction(tx, order, action, remote.paidAt ?? context.now, context.ticketTokens);

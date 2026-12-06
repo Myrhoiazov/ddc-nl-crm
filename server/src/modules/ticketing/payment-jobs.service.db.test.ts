@@ -155,3 +155,22 @@ test('the order confirms payment when Mollie rejects cancellation after the buye
     await expireDueOrders({ ...deps, now: () => now }, order.id - 1);
     assert.equal((await getOrderByAccessToken(orderDeps, accessToken))?.status, 'PAID');
 });
+
+test('switching the payment mode does not send an already paid order for review', { skip }, async () => {
+    const { order, accessToken } = await createPendingOrder();
+    let payment: RemotePayment;
+    const gateway: TicketPaymentGateway = {
+        async createPayment(input) { payment = openPayment(input); return payment; },
+        async getPayment() { return { ...payment, status: 'paid' }; },
+    };
+    const deps = { prisma, gateway, config, ticketTokens };
+    await startPayment(deps, order.id);
+
+    const paidAt = new Date(Date.now() + 10 * 60_000);
+    await reconcileTicketPayments({ ...deps, now: () => paidAt }, order.id - 1);
+    assert.equal((await getOrderByAccessToken(orderDeps, accessToken))?.status, 'PAID');
+
+    const afterSwitch = new Date(paidAt.getTime() + 2 * 60 * 60_000);
+    await reconcileTicketPayments({ ...deps, config: { ...config, mode: 'LIVE' }, now: () => afterSwitch }, order.id - 1);
+    assert.equal((await getOrderByAccessToken(orderDeps, accessToken))?.status, 'PAID');
+});

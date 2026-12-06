@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTicketEmailEnabled, readTicketOrderUrl, readTicketSmtpConfig, readRefundPolicyUrl, readTermsUrl } from './ticketing.config';
+import {
+    isTicketEmailEnabled, readPaymentConfig, readTicketOrderUrl, readTicketSmtpConfig, readRefundPolicyUrl, readTermsUrl,
+} from './ticketing.config';
 
 test('ticket email is opt-in', () => {
     assert.equal(isTicketEmailEnabled({}), false);
@@ -70,4 +72,15 @@ test('the shared refund policy must be an https address', () => {
     assert.equal(readRefundPolicyUrl({ TICKETING_REFUND_POLICY_URL: 'https://site.example/retour' }), 'https://site.example/retour');
     assert.equal(readRefundPolicyUrl({}), null);
     assert.equal(readRefundPolicyUrl({ TICKETING_REFUND_POLICY_URL: 'http://site.example/retour' }), null);
+});
+
+test('an empty payment mode leaves payments unconfigured instead of falling back to test money', () => {
+    const urls = {
+        TICKETING_PAYMENT_RETURN_URL: 'https://crm.example.test/tickets/?step=order',
+        TICKETING_PAYMENT_WEBHOOK_URL: 'https://crm.example.test/api/v1/ticketing/webhooks/mollie',
+    };
+    // Прод-compose передаёт пустую строку, когда строки в .env нет.
+    assert.equal(readPaymentConfig({ ...urls, TICKETING_PAYMENT_MODE: '' }), null);
+    assert.equal(readPaymentConfig({ ...urls, TICKETING_PAYMENT_MODE: 'live' }), null);
+    assert.equal(readPaymentConfig({ ...urls, TICKETING_PAYMENT_MODE: 'LIVE' })?.mode, 'LIVE');
 });

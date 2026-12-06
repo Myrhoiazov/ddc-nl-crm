@@ -64,6 +64,19 @@ export const findPaymentMismatch = (expected: ExpectedPayment, remote: RemotePay
     return remote.mode === expected.mode ? null : 'MODE_MISMATCH';
 };
 
+// Заказы, оплата которых уже подтверждена: у них выпущены билеты и проданы места.
+const CONFIRMED_ORDER_STATUSES = ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'];
+
+// Режим окружения охраняет только подтверждение оплаты: тестовый платёж не должен выдать билеты
+// в боевом режиме. Уже подтверждённый заказ переключение TEST ↔ LIVE не трогает: иначе сверка
+// отправила бы на разбор все недавние оплаченные заказы, и их билеты перестали бы пускать на вход.
+export const findEnvironmentMismatch = (
+    orderStatus: string, paymentMode: PaymentMode, expectedMode: PaymentMode,
+): PaymentMismatch | null => {
+    if (CONFIRMED_ORDER_STATUSES.includes(orderStatus)) return null;
+    return paymentMode === expectedMode ? null : 'MODE_MISMATCH';
+};
+
 const TERMINAL_FAILURE_STATUSES = ['expired', 'canceled', 'failed'];
 
 export const isTerminalPaymentFailure = (status: string): boolean => TERMINAL_FAILURE_STATUSES.includes(status);
