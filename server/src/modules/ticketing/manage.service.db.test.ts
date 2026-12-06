@@ -70,6 +70,16 @@ test('an event is renamed without changing its slug', { skip }, async () => {
     assert.deepEqual(await updateEvent(prisma, 999_999_999, { title: 'Nothing' }), { kind: 'rejected', reason: 'NOT_FOUND' });
 });
 
+test('an event refund policy link is attached and removed', { skip }, async () => {
+    const { eventId } = await createOnSaleSession();
+    const readLink = async () => (await prisma.ticketEvent.findUniqueOrThrow({ where: { id: eventId } })).refundPolicyUrl;
+
+    await updateEvent(prisma, eventId, { refundPolicyUrl: 'https://site.example/retour' });
+    assert.equal(await readLink(), 'https://site.example/retour');
+    await updateEvent(prisma, eventId, { refundPolicyUrl: '' });
+    assert.equal(await readLink(), null);
+});
+
 test('a hidden event disappears for buyers and comes back when shown', { skip }, async () => {
     const { eventId, slug, sessionId, seatIds } = await createOnSaleSession();
     const now = new Date();

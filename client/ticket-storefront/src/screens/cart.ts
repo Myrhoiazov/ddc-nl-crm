@@ -140,6 +140,7 @@ export const showCart = (container: HTMLElement, context: ScreenContext, cart: C
         context,
         config: cart.config,
         holdToken: cart.hold.holdToken,
+        refundPolicyUrl: cart.session.refundPolicyUrl ?? cart.config.refundPolicyUrl ?? null,
         // Заказ создан: удержание стало заказом, отпускать его при уходе с экрана нельзя.
         onOrdered: ({ orderToken }) => leave(() => context.navigate(context.links.order(orderToken), { replace: true })),
         onHoldGone: () => leave(() => returnToSeats(context, cart.session.id)),

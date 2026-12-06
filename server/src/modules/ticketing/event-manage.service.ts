@@ -39,6 +39,7 @@ export const updateEvent = async (prisma: PrismaClient, eventId: number, input: 
     const data: Prisma.TicketEventUpdateManyMutationInput = {};
     if (input.title !== undefined) data.title = input.title;
     if (input.description !== undefined) data.description = input.description || null;
+    if (input.refundPolicyUrl !== undefined) data.refundPolicyUrl = input.refundPolicyUrl || null;
     // Slug не меняется: на него уже может ссылаться страница сайта.
     const updated = await prisma.ticketEvent.updateMany({ where: { id: eventId }, data });
     return updated.count === 1 ? OK : rejected('NOT_FOUND');

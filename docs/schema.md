@@ -494,7 +494,7 @@ providerUserId — стабильный OIDC subject от провайдера, 
 
 ### TicketEvent (таблица `ticket_events`)
 Событие (концерт).
-- Поля: id; slug @unique; title; description?; posterUrl?; ticketImageFile? (имя файла картинки билета в закрытом каталоге `private-uploads/ticket-images`; null — билет без картинки); businessBrandId?; status; createdById?; createdAt; updatedAt
+- Поля: id; slug @unique; title; description?; posterUrl?; ticketImageFile? (имя файла картинки билета в закрытом каталоге `private-uploads/ticket-images`; null — билет без картинки); refundPolicyUrl? (HTTPS-ссылка на политику возвратов события; null — витрина берёт `TICKETING_REFUND_POLICY_URL`); businessBrandId?; status; createdById?; createdAt; updatedAt
 - Связи: businessBrand -> BusinessBrand? (SetNull); createdBy -> User? (SetNull); sessions
 
 ### TicketSession (таблица `ticket_sessions`)

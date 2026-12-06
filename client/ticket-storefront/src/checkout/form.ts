@@ -12,6 +12,8 @@ export interface CheckoutFormOptions {
     context: ScreenContext;
     config: StorefrontConfig;
     holdToken: string;
+    // Политика возвратов, которую покупатель видит до оформления; null — ссылки нет.
+    refundPolicyUrl: string | null;
     onOrdered: (result: CheckoutResult) => void;
     // Удержание истекло или отменено: оформлять больше нечего.
     onHoldGone: () => void;
@@ -37,6 +39,14 @@ const renderTermsLabel = ({ context, config }: CheckoutFormOptions): (Node | str
         ? h('a', { attrs: { href: config.termsUrl, target: '_blank', rel: 'noopener' } }, context.messages.termsLink)
         : context.messages.termsLink;
     return [before, link, after ?? ''];
+};
+
+// «Отмена и возврат: прочитайте {link}» — только если адрес политики задан и безопасен.
+const renderRefundPolicyNote = ({ context, refundPolicyUrl }: CheckoutFormOptions): HTMLElement | null => {
+    if (!refundPolicyUrl?.startsWith('https://')) return null;
+    const [before, after] = context.messages.refundPolicyNote.split('{link}');
+    const link = h('a', { attrs: { href: refundPolicyUrl, target: '_blank', rel: 'noopener' } }, context.messages.refundPolicyLink);
+    return h('p', { class: 'field__hint checkout__refund-policy' }, before, link, after ?? '');
 };
 
 const textInput = (attrs: Record<string, string>): HTMLInputElement => h('input', { class: 'field__input', attrs: { required: '', ...attrs } });
@@ -72,6 +82,7 @@ const assemble = (parts: FormParts, options: CheckoutFormOptions) => {
             parts.errors.email,
         ),
         h('div', { class: 'field' }, h('label', { class: 'field__check', attrs: { for: 'buyer-terms' } }, parts.terms, h('span', {}, ...renderTermsLabel(options))), parts.errors.acceptTerms),
+        ...[renderRefundPolicyNote(options)].filter((note): note is HTMLElement => note !== null),
         ...(parts.captcha.element ? [parts.captcha.element] : []),
         parts.alert,
         parts.submit,

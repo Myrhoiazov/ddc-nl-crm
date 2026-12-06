@@ -56,6 +56,8 @@ export interface PublicSession {
     id: number;
     eventTitle: string;
     eventDescription: string | null;
+    // Своя политика возвратов события; null — действует общая из настроек витрины.
+    refundPolicyUrl: string | null;
     startsAt: string;
     doorsAt: string | null;
     venue: PublicVenue;
@@ -83,6 +85,8 @@ export interface StorefrontConfig {
     // Сервисный сбор за заказ; окончательную сумму всё равно считает сервер.
     feeCents: number;
     termsUrl: string | null;
+    // Общая политика возвратов; у события может быть своя.
+    refundPolicyUrl: string | null;
     // Сайты, которым витрина во фрейме сообщает свою высоту.
     embedOrigins: string[];
     locales: string[];

@@ -30,6 +30,7 @@ const event: TicketEvent = {
     slug: 'gala-ab12',
     title: 'Весенний концерт',
     description: null,
+    refundPolicyUrl: null,
     status: 'DRAFT',
     hasTicketImage: false,
     sessions: [{
@@ -215,8 +216,25 @@ test('an event shows its shortcode and visibility, and is renamed with a descrip
     fireEvent.change(screen.getByLabelText('Описание для покупателей'), { target: { value: 'Два отделения' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
-    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/ticketing/admin/events/3', { title: 'Летний концерт', description: 'Два отделения' }));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/ticketing/admin/events/3', { title: 'Летний концерт', description: 'Два отделения', refundPolicyUrl: '' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Сохранить' })).not.toBeInTheDocument());
+});
+
+test('an event gets its own refund policy link, and an insecure link is refused', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Весенний концерт' });
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+    const link = screen.getByLabelText('Ссылка на политику возвратов');
+
+    fireEvent.change(link, { target: { value: 'http://site.example/retour' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Нужна ссылка, которая начинается с https://');
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+
+    fireEvent.change(link, { target: { value: ' https://site.example/retour ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/ticketing/admin/events/3', {
+        title: 'Весенний концерт', description: '', refundPolicyUrl: 'https://site.example/retour',
+    }));
 });
 
 test('a published event is hidden from buyers and a hidden one is shown again', async () => {

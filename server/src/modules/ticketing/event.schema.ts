@@ -1,13 +1,19 @@
 import { z } from 'zod';
+import { readHttpsUrl } from './ticketing.config';
 
 const trimmedText = (max: number) => z.string().trim().min(1).max(max);
 const isoDate = z.string().datetime({ offset: true });
 
 const MAX_PRICE_CENTS = 1_000_000;
 
+// Ссылка на политику возвратов события. Пустая строка — ссылки нет (событие берёт общую).
+export const refundPolicyUrlSchema = z.string().trim().max(500)
+    .refine((value) => value === '' || readHttpsUrl(value) !== null, { message: 'Expected an https URL' });
+
 export const createEventSchema = z.object({
     title: trimmedText(160),
     description: z.string().trim().max(5000).optional(),
+    refundPolicyUrl: refundPolicyUrlSchema.optional(),
 }).strict();
 
 const sessionPriceSchema = z.object({
@@ -33,6 +39,7 @@ export const sessionStatusSchema = z.object({
 export interface CreateEventInput {
     title: string;
     description?: string;
+    refundPolicyUrl?: string;
 }
 
 export interface SessionPriceInput {

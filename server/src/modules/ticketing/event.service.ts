@@ -37,6 +37,7 @@ export const listEvents = async (prisma: PrismaClient) => {
             slug: true,
             title: true,
             description: true,
+            refundPolicyUrl: true,
             status: true,
             ticketImageFile: true,
             sessions: { select: sessionSummarySelect, orderBy: { startsAt: 'asc' } },
@@ -56,6 +57,7 @@ export const createEvent = (prisma: PrismaClient, input: CreateEventInput, userI
     data: {
         title: input.title,
         description: input.description || null,
+        refundPolicyUrl: input.refundPolicyUrl || null,
         slug: buildEventSlug(input.title, randomBytes(4).toString('hex')),
         createdById: userId ?? null,
     },

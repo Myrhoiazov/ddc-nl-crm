@@ -35,7 +35,8 @@ const readOrderSettings = (env: Env): Partial<OrderSettings> => {
     return settings;
 };
 
-const readHttpsUrl = (value: string | undefined): string | null => {
+// Адрес, которому можно доверить ссылку для покупателя: только HTTPS и без логина в адресе.
+export const readHttpsUrl = (value: string | undefined): string | null => {
     if (!value) return null;
     try {
         const url = new URL(value);
@@ -98,6 +99,9 @@ export const readTicketTokenConfig = (env: Env = process.env): TicketTokenConfig
 
 // Страница условий продажи на сайте: витрина ставит на неё ссылку у согласия покупателя.
 export const readTermsUrl = (env: Env = process.env): string | null => readHttpsUrl(env.TICKETING_TERMS_URL);
+
+// Общая политика возвратов: витрина показывает её, если у события нет своей ссылки.
+export const readRefundPolicyUrl = (env: Env = process.env): string | null => readHttpsUrl(env.TICKETING_REFUND_POLICY_URL);
 
 // Отправка билетов включается отдельно от продажи: outbox накапливается и без SMTP,
 // а фоновый worker не должен отправлять письма до явного разрешения оператора.

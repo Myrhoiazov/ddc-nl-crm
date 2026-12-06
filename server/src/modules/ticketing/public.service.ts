@@ -13,7 +13,7 @@ const publicSessionSelect = {
     holdTtlSeconds: true,
     maxSeatsPerOrder: true,
     currency: true,
-    event: { select: { title: true, description: true, status: true } },
+    event: { select: { title: true, description: true, refundPolicyUrl: true, status: true } },
     prices: { select: { categoryId: true, priceCents: true } },
     seats: { select: { seatId: true, status: true } },
     seatMap: {

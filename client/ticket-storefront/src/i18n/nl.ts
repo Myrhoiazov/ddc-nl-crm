@@ -64,6 +64,8 @@ export const nl = {
     fieldEmailHint: 'Hier sturen we je tickets naartoe.',
     termsAccept: 'Ik ga akkoord met de {terms}.',
     termsLink: 'verkoopvoorwaarden',
+    refundPolicyNote: 'Annuleren en terugbetalen: lees ons {link}.',
+    refundPolicyLink: 'retourbeleid',
     errorName: 'Vul je naam in.',
     errorEmail: 'Vul een geldig e-mailadres in.',
     errorTerms: 'Ga akkoord met de voorwaarden om verder te gaan.',

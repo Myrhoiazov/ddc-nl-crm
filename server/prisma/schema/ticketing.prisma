@@ -194,6 +194,8 @@ model TicketEvent {
   posterUrl       String?           @map("poster_url") @db.Text
   // Картинка для билета: имя файла в закрытом каталоге загрузок. null — билет без картинки.
   ticketImageFile String?           @map("ticket_image_file") @db.VarChar(64)
+  // Политика возвратов события (HTTPS). null — витрина берёт общий адрес из TICKETING_REFUND_POLICY_URL.
+  refundPolicyUrl String?           @map("refund_policy_url") @db.VarChar(500)
   businessBrandId Int?              @map("business_brand_id")
   status          TicketEventStatus @default(DRAFT)
   createdById     Int?              @map("created_by_id")

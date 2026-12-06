@@ -19,6 +19,8 @@ export interface TicketEvent {
     slug: string;
     title: string;
     description: string | null;
+    // Своя политика возвратов события; null — витрина показывает общую.
+    refundPolicyUrl: string | null;
     status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
     // У билетов события есть своя картинка.
     hasTicketImage: boolean;
@@ -110,6 +112,8 @@ export const postSessionStatus = async (sessionId: number, status: ManualSession
 export interface EventChanges {
     title: string;
     description: string;
+    // Пустая строка снимает ссылку события.
+    refundPolicyUrl: string;
 }
 
 export interface SessionChanges {

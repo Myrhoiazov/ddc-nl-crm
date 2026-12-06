@@ -381,6 +381,7 @@ h1:focus { outline: none; }
 .field__check { display: flex; gap: 0.625rem; align-items: flex-start; font-weight: 400; cursor: pointer; }
 .field__check input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accent-color: var(--primary-redesigned); }
 .field__check a { color: var(--primary-redesigned); }
+.checkout__refund-policy a { color: var(--primary-redesigned); }
 .captcha { min-height: 4.0625rem; }
 
 .order { display: grid; gap: 1rem; }

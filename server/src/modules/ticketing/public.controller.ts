@@ -27,7 +27,7 @@ import { createTicketPdf } from './ticket.pdf.service';
 import { getPaidTicketBundle } from './ticket.service';
 import { toPublicTicketBundle } from './ticket.types';
 import {
-    isTicketEmailEnabled, readPaymentConfig, readTermsUrl, readTicketTokenConfig, readTicketingConfig,
+    isTicketEmailEnabled, readPaymentConfig, readRefundPolicyUrl, readTermsUrl, readTicketTokenConfig, readTicketingConfig,
 } from './ticketing.config';
 import type { HoldServiceDeps } from './ticketing.types';
 import { parsePositiveId } from './venue.schema';
@@ -72,6 +72,7 @@ export const getPublicConfigController = async (_req: Request, res: Response) =>
         // Сбор за заказ покупатель должен видеть до оформления, а не только в готовом заказе.
         feeCents: settings.feeCents,
         termsUrl: readTermsUrl(),
+        refundPolicyUrl: readRefundPolicyUrl(),
         // Сайты, которым витрина во фрейме сообщает свою высоту.
         embedOrigins: readEmbedOrigins(),
         locales: ORDER_LOCALES,

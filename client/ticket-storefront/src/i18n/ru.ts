@@ -75,6 +75,8 @@ export const ru: Messages = {
     fieldEmailHint: 'На этот адрес придут билеты.',
     termsAccept: 'Я принимаю {terms}.',
     termsLink: 'условия продажи',
+    refundPolicyNote: 'Отмена и возврат денег: прочитайте {link}.',
+    refundPolicyLink: 'политику возвратов',
     errorName: 'Укажите имя.',
     errorEmail: 'Укажите корректный email.',
     errorTerms: 'Примите условия, чтобы продолжить.',

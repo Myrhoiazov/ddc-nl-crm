@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTicketEmailEnabled, readTicketOrderUrl, readTicketSmtpConfig, readTermsUrl } from './ticketing.config';
+import { isTicketEmailEnabled, readTicketOrderUrl, readTicketSmtpConfig, readRefundPolicyUrl, readTermsUrl } from './ticketing.config';
 
 test('ticket email is opt-in', () => {
     assert.equal(isTicketEmailEnabled({}), false);
@@ -64,4 +64,10 @@ test('the terms page must be an https address without credentials', () => {
     assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'http://site.example/voorwaarden' }), null);
     assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'javascript:alert(1)' }), null);
     assert.equal(readTermsUrl({ TICKETING_TERMS_URL: 'https://user:pass@site.example/' }), null);
+});
+
+test('the shared refund policy must be an https address', () => {
+    assert.equal(readRefundPolicyUrl({ TICKETING_REFUND_POLICY_URL: 'https://site.example/retour' }), 'https://site.example/retour');
+    assert.equal(readRefundPolicyUrl({}), null);
+    assert.equal(readRefundPolicyUrl({ TICKETING_REFUND_POLICY_URL: 'http://site.example/retour' }), null);
 });

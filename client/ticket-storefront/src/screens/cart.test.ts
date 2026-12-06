@@ -144,6 +144,31 @@ const submitForm = async (container: HTMLElement) => {
 
 const orderCalls = (fetchMock: jest.Mock) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/orders'));
 
+const refundNote = (container: HTMLElement) => container.querySelector('.checkout__refund-policy');
+
+test('the checkout shows the event refund policy before the shared one', async () => {
+    happyApi({
+        '/config': { status: 200, body: { ...config, refundPolicyUrl: 'https://site.example/shared-refunds' } },
+        '/sessions/7': { status: 200, body: testSession({ refundPolicyUrl: 'https://site.example/gala-refunds' }) },
+    });
+    const { container, context } = await openCart();
+    expect(refundNote(container)?.textContent).toBe('Cancellations and refunds: read our refund policy.');
+    expect(refundNote(container)?.querySelector('a')?.getAttribute('href')).toBe('https://site.example/gala-refunds');
+    context.scope.dispose();
+});
+
+test('the checkout falls back to the shared refund policy and hides an absent one', async () => {
+    happyApi({ '/config': { status: 200, body: { ...config, refundPolicyUrl: 'https://site.example/shared-refunds' } } });
+    const shared = await openCart();
+    expect(refundNote(shared.container)?.querySelector('a')?.getAttribute('href')).toBe('https://site.example/shared-refunds');
+    shared.context.scope.dispose();
+
+    happyApi();
+    const none = await openCart();
+    expect(refundNote(none.container)).toBeNull();
+    none.context.scope.dispose();
+});
+
 test('the form links to the terms page and names each invalid field', async () => {
     const fetchMock = happyApi();
     const { container, context } = await openCart();

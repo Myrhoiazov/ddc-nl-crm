@@ -26,7 +26,7 @@ export interface PublicSessionSource {
     holdTtlSeconds: number;
     maxSeatsPerOrder: number;
     currency: string;
-    event: { title: string; description: string | null };
+    event: { title: string; description: string | null; refundPolicyUrl: string | null };
     prices: { categoryId: number; priceCents: number }[];
     seats: { seatId: number; status: string }[];
     seatMap: {
@@ -53,6 +53,8 @@ export const buildPublicSession = (source: PublicSessionSource, now: Date) => ({
     id: source.id,
     eventTitle: source.event.title,
     eventDescription: source.event.description,
+    // Своя политика возвратов события; null — витрина показывает общую из настроек.
+    refundPolicyUrl: source.event.refundPolicyUrl,
     startsAt: source.startsAt,
     doorsAt: source.doorsAt,
     venue: source.seatMap.venue,

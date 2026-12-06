@@ -28,7 +28,7 @@ const session = (overrides: Partial<PublicSessionSource> = {}): PublicSessionSou
     holdTtlSeconds: 600,
     maxSeatsPerOrder: 8,
     currency: 'EUR',
-    event: { title: 'Spring Gala', description: null },
+    event: { title: 'Spring Gala', description: null, refundPolicyUrl: null },
     prices: [{ categoryId: 1, priceCents: 4500 }],
     seats: [{ seatId: 10, status: 'AVAILABLE' }, { seatId: 11, status: 'HELD' }, { seatId: 12, status: 'BLOCKED' }],
     seatMap: {
@@ -48,6 +48,12 @@ test('buildPublicSession hides why a seat is taken', () => {
     assert.deepEqual(view.categories.map((category) => category.priceCents), [4500, null]);
     assert.equal(view.salesOpen, true);
     assert.equal(JSON.stringify(view).includes('HELD'), false);
+});
+
+test('buildPublicSession passes the event refund policy link to the storefront', () => {
+    const event = { title: 'Spring Gala', description: null as string | null, refundPolicyUrl: 'https://site.example/retour' };
+    assert.equal(buildPublicSession(session({ event }), NOW).refundPolicyUrl, 'https://site.example/retour');
+    assert.equal(buildPublicSession(session(), NOW).refundPolicyUrl, null);
 });
 
 test('buildPublicSession reports closed sales outside the window or when paused', () => {

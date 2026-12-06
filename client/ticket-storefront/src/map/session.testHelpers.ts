@@ -8,6 +8,7 @@ export const testSession = (overrides: Partial<PublicSession> = {}): PublicSessi
     id: 7,
     eventTitle: 'Spring Gala',
     eventDescription: null,
+    refundPolicyUrl: null,
     startsAt: '2027-03-20T18:00:00.000Z',
     doorsAt: null,
     venue: { name: 'Theater', address: null, city: 'Amsterdam' },

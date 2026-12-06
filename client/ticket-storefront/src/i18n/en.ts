@@ -63,6 +63,8 @@ export const en: Messages = {
     fieldEmailHint: 'We send your tickets to this address.',
     termsAccept: 'I agree to the {terms}.',
     termsLink: 'terms of sale',
+    refundPolicyNote: 'Cancellations and refunds: read our {link}.',
+    refundPolicyLink: 'refund policy',
     errorName: 'Enter your name.',
     errorEmail: 'Enter a valid email address.',
     errorTerms: 'Agree to the terms to continue.',

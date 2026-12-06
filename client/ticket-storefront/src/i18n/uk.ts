@@ -75,6 +75,8 @@ export const uk: Messages = {
     fieldEmailHint: 'На цю адресу надійдуть квитки.',
     termsAccept: 'Я приймаю {terms}.',
     termsLink: 'умови продажу',
+    refundPolicyNote: 'Скасування і повернення коштів: прочитайте {link}.',
+    refundPolicyLink: 'політику повернень',
     errorName: 'Вкажіть ім’я.',
     errorEmail: 'Вкажіть коректний email.',
     errorTerms: 'Прийміть умови, щоб продовжити.',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { refundPolicyUrlSchema } from './event.schema';
 
 // Правка и удаление уже созданного: события, сеансы, площадки и схемы залов.
 
@@ -14,6 +15,7 @@ const NOTHING_TO_CHANGE = { message: 'Nothing to change' };
 export const updateEventSchema = z.object({
     title: trimmedText(160).optional(),
     description: z.string().trim().max(5000).nullable().optional(),
+    refundPolicyUrl: refundPolicyUrlSchema.nullable().optional(),
 }).strict().refine(hasAnyField, NOTHING_TO_CHANGE);
 
 export const eventVisibilitySchema = z.object({ hidden: z.boolean() }).strict();
@@ -43,6 +45,7 @@ export const renameSeatMapSchema = z.object({ name: trimmedText(120) }).strict()
 export interface UpdateEventInput {
     title?: string;
     description?: string | null;
+    refundPolicyUrl?: string | null;
 }
 
 export interface UpdateSessionInput {
