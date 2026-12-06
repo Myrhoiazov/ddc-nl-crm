@@ -16,7 +16,7 @@ const reject = (reason: Rejection['reason']): Rejection => ({ kind: 'rejected', 
 // Блокировка строки схемы на время правки: публикация (условный UPDATE той же строки) ждёт
 // конца транзакции, поэтому опубликованная схема не может получить позднюю правку мест.
 const lockSeatMap = async (tx: Prisma.TransactionClient, seatMapId: number) => {
-    const rows = await tx.$queryRaw<{ status: TicketSeatMapStatus }[]>`
+    const rows = await tx.$queryRaw<Array<{ status: TicketSeatMapStatus }>>`
         SELECT status FROM ticket_seat_maps WHERE id = ${seatMapId} FOR UPDATE
     `;
     return rows[0]?.status ?? null;

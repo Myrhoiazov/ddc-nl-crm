@@ -69,7 +69,7 @@ interface LockedOrder {
 
 // Блокировка строки заказа сериализует webhook, сверку и истечение заказа.
 const lockOrder = async (tx: Prisma.TransactionClient, orderId: number): Promise<LockedOrder | undefined> => {
-    const rows = await tx.$queryRaw<LockedOrder[]>`
+    const rows = await tx.$queryRaw<Array<LockedOrder>>`
         SELECT id, session_id AS sessionId, status, hold_id AS holdId, payment_deadline_at AS paymentDeadlineAt,
                buyer_email AS buyerEmail
         FROM ticket_orders WHERE id = ${orderId} FOR UPDATE
