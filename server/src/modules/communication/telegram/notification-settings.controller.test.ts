@@ -74,7 +74,7 @@ test('list returns every notification with its default state', async () => {
     await listTelegramNotificationSettingsController({} as Request, res);
 
     const { items } = state.body as { items: Array<{ key: string; enabled: boolean }> };
-    assert.equal(items.length, 11);
+    assert.equal(items.length, 12);
     assert.deepEqual(
         items.filter((item) => !item.enabled).map((item) => item.key).sort(),
         [

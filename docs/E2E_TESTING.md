@@ -21,8 +21,10 @@ every run. Tear it down, including its dedicated volume, with:
 npm run e2e:down
 ```
 
-The SPA uses port `13001` and the API uses `18081`. Playwright starts its own
-servers and fails if either port is occupied; it never reuses an existing app.
+The SPA uses port `13001` and the API uses `18081` by default. If a running
+development API occupies that port, set `DDC_E2E_API_PORT` to a free port, for example
+`DDC_E2E_API_PORT=18082 npm run e2e`. Playwright starts both test servers and fails
+if either configured port is occupied.
 The API receives a test-only session key from `playwright.config.ts`, so login
 does not depend on session secrets in a local `.env` file.
 
@@ -39,6 +41,21 @@ is ignored by Git. Anonymous route tests use a separate browser project.
 The minimal seed is in `server/scripts/e2e-seed.ts`. Add only the data required
 by a new scenario there, or create scenario-specific data with a unique name;
 do not reuse development data or commit credentials from another environment.
+
+## Ticketing
+
+`e2e/specs/ticketing.spec.ts` covers the stage and seat availability on mobile, one purchase
+through the real storefront, and the staff flow for creating a layout and opening sales. The
+purchase test also covers finding the order, admitting one guest and refunding the other seat.
+
+- The seed creates a hall, a published seat map and the event `e2e-gala` with one session on sale.
+- `e2e:setup` builds the storefront bundle into `server/public/tickets`; the API serves it at
+  `http://127.0.0.1:18081/tickets/`.
+- The only replaced third party is Mollie: `TICKETING_FAKE_PAYMENTS=true` in `playwright.config.ts`
+  swaps in the in-process fake gateway, whose checkout page the spec clicks through. It is
+  unreachable unless `MODE=development`.
+- Turnstile keys are blanked in the same config, so a local `.env` cannot turn the checkout
+  captcha on.
 
 ## Adding a test
 

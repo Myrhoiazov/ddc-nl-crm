@@ -1,0 +1,104 @@
+.page {
+    width: 100%;
+    max-width: 560px;
+}
+
+.subtitle {
+    color: var(--sidebar-text-redesigned);
+    margin-top: 4px;
+}
+
+.muted {
+    font-size: 14px;
+    color: var(--sidebar-text-redesigned);
+}
+
+.error {
+    font-size: 14px;
+    color: var(--danger-text-redesigned);
+}
+
+.counter {
+    margin: 0;
+    font-size: 20px;
+    color: var(--sidebar-text-hover-redesigned);
+
+    strong {
+        font-size: 32px;
+    }
+}
+
+.camera {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.video {
+    width: 100%;
+    max-height: 60vh;
+    background: var(--sidebar-hover-bg-redesigned);
+    border: 1px solid var(--card-border-redesigned);
+    border-radius: var(--radius-md-redesigned);
+    object-fit: cover;
+}
+
+.manual {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.result {
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    border: 2px solid currentcolor;
+    border-radius: var(--radius-lg-redesigned);
+    gap: 12px;
+}
+
+.resultOk {
+    color: var(--success-text-redesigned);
+    background: var(--success-bg-redesigned);
+}
+
+.resultRefused {
+    color: var(--danger-text-redesigned);
+    background: var(--danger-bg-redesigned);
+}
+
+.resultTitle {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.resultNote {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.facts {
+    display: grid;
+    margin: 0;
+    font-size: 16px;
+    color: var(--sidebar-text-hover-redesigned);
+    gap: 6px 14px;
+    grid-template-columns: auto 1fr;
+
+    dt {
+        color: var(--sidebar-text-redesigned);
+    }
+
+    dd {
+        margin: 0;
+        font-weight: 600;
+    }
+}
+
+/* Поле кода занимает всю ширину рядом с кнопкой: на телефоне в него попадают пальцем. */
+.manual > :first-child {
+    flex: 1;
+}

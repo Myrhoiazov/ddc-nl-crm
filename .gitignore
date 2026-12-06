@@ -16,6 +16,8 @@ node_modules/
 /client/build/
 /server/build/
 /server/public/telegram-admin/
+/server/public/tickets/
+/client/ticket-storefront/.build/
 dist/
 coverage/
 playwright-report/

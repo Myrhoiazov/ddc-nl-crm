@@ -42,6 +42,21 @@
     margin-left: 8px;
 }
 
+.badge {
+    min-width: 20px;
+    padding: 1px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--danger-text-redesigned);
+    text-align: center;
+    background: var(--danger-bg-redesigned);
+    border: 1px solid var(--danger-text-redesigned);
+    border-radius: var(--radius-pill-redesigned);
+    flex-shrink: 0;
+    margin-left: 8px;
+}
+
 .nested {
     min-height: 36px;
     padding: 8px 12px 8px 38px;
@@ -104,6 +119,13 @@
 
         .chevron {
             opacity: 1;
+        }
+
+        // На выбранном пункте фон уже цвета бренда: счётчик инвертируется, чтобы остаться читаемым.
+        .badge {
+            color: var(--primary-redesigned);
+            background: var(--primary-contrast-redesigned);
+            border-color: var(--primary-contrast-redesigned);
         }
     }
 }

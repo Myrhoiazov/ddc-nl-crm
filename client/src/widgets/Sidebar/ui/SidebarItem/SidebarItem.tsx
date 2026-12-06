@@ -8,6 +8,7 @@ import { getUserAuthData } from '@/entities/User';
 import { SidebarItemType } from '@/widgets/Sidebar/model/types/sidebar';
 import { Icon } from '@/shared/ui/Icon/Icon';
 import { useLocation } from 'react-router-dom';
+import { useSidebarBadge } from './useSidebarBadge';
 
 interface SidebarItemProps {
     item: SidebarItemType;
@@ -19,6 +20,7 @@ export const SidebarItem = memo(({ item, collapsed, nested }: SidebarItemProps) 
     const { t } = useTranslation();
     const isAuth = useSelector(getUserAuthData);
     const { pathname } = useLocation();
+    const badgeCount = useSidebarBadge(item.badge, pathname);
 
     if (item.authOnly && !isAuth) {
         return null;
@@ -40,6 +42,7 @@ export const SidebarItem = memo(({ item, collapsed, nested }: SidebarItemProps) 
                 color={item.iconColor ?? 'fill'}
             />
             <span className={cls.link}>{t(item.text)}</span>
+            {badgeCount > 0 && <span className={cls.badge} aria-label={`${t('Ждут решения')}: ${badgeCount}`}>{badgeCount}</span>}
             {!collapsed && <span className={cls.chevron}>›</span>}
         </AppLink>
     );

@@ -57,7 +57,7 @@ const withEnv = async (vars: Record<string, string | undefined>, fn: () => Promi
 test('only the student and Mollie record notifications are off by default', () => {
     const offByDefault = TELEGRAM_NOTIFICATION_DEFINITIONS.filter((definition) => !definition.defaultEnabled);
 
-    assert.equal(TELEGRAM_NOTIFICATION_DEFINITIONS.length, 11);
+    assert.equal(TELEGRAM_NOTIFICATION_DEFINITIONS.length, 12);
     assert.deepEqual(
         offByDefault.map((definition) => definition.key).sort(),
         [

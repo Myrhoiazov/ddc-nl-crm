@@ -139,6 +139,7 @@ The agent must minimize unnecessary LLM context (full contract: docs/spec/DDC_CR
   | `npm run test:transactions` | Transactions service |
   | `npm run test:local-ai` | Local AI email assistant + knowledge ingestion (config, classification, drafting, approval, send pipeline, Telegram, RAG) |
   | `npm run test:telegram-admin-bot` | Telegram admin bot (RBAC resolver, flow-state store, bot API client, dashboard/search/student-create flows, shared update dispatcher) |
+  | `npm run test:ticketing` | Ticketing inventory core: hold rules, hold service (all-or-nothing, idempotent retry, deadlock retry), inventory generation; seat-map generator; event / session rules (slug, price coverage, sales window, status transitions); refund rules, the «Требуют внимания» list, the order history / search query rules, the session sales report and buyers CSV. `npm run test:ticketing:db` runs the concurrency tests against a real MySQL and needs `TICKETING_TEST_DATABASE_URL` — not part of `test:ci` |
   | `npm run test:ci` | Aggregate: all of the above + Invoices controller (what `npm run ci` at root runs) |
 
 - After editing Prisma schema: `cd server && npm run prisma:generate`.
@@ -174,6 +175,12 @@ The Dev Loop (`.agents/agents/dev-loop.md`) is the end-to-end delivery profile. 
 - `.agents/skills/e2e-test/` and `.agents/skills/manual-automation/` — browser QA
 - `.agents/skills/pull-request/` — branch, commit, push, PR into `develop`
 - `.agents/skills/qa/` — interactive bug triage and issue filing
+
+Catalog and skill interaction map: `.agents/README.md`. Every skill folder pairs `SKILL.md` (the
+agent contract) with a human-facing `README.md` (overview, when to use, mermaid workflow graph,
+linked skills); the agent profile folder has the same in `.agents/agents/README.md`. When a
+`SKILL.md` flow changes, update its `README.md` graph in the same commit. A new skill gets both
+files and a row in `.agents/README.md`.
 
 ## Definition of Done
 

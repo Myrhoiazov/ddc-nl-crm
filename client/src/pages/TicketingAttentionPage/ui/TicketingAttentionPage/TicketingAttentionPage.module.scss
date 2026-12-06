@@ -1,0 +1,98 @@
+.page {
+    width: 100%;
+    max-width: 720px;
+}
+
+.subtitle {
+    color: var(--sidebar-text-redesigned);
+    margin-top: 4px;
+}
+
+.muted {
+    margin: 0;
+    font-size: 14px;
+    color: var(--sidebar-text-redesigned);
+}
+
+.error {
+    font-size: 14px;
+    color: var(--danger-text-redesigned);
+}
+
+.empty {
+    margin: 0;
+    padding: 16px;
+    font-size: 15px;
+    color: var(--success-text-redesigned);
+    background: var(--success-bg-redesigned);
+    border: 1px solid var(--success-text-redesigned);
+    border-radius: var(--radius-md-redesigned);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 12px;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    gap: 12px;
+    list-style: none;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    font-size: 14px;
+    color: var(--sidebar-text-hover-redesigned);
+    background: var(--sidebar-bg-redesigned);
+    border: 1px solid var(--card-border-redesigned);
+    border-radius: var(--radius-md-redesigned);
+    gap: 8px;
+}
+
+.cardHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    font-size: 16px;
+    gap: 4px 12px;
+}
+
+.reason {
+    margin: 0;
+    padding: 10px 12px;
+    color: var(--danger-text-redesigned);
+    background: var(--danger-bg-redesigned);
+    border-radius: var(--radius-sm-redesigned);
+}
+
+.facts {
+    display: grid;
+    margin: 0;
+    gap: 4px 14px;
+    grid-template-columns: auto 1fr;
+
+    dt {
+        color: var(--sidebar-text-redesigned);
+    }
+
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.refundForm {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}

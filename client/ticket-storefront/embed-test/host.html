@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embed test host</title>
+    <style>
+        body { margin: 0; font-family: sans-serif; }
+        header, footer { padding: 2rem 1rem; background: #f1f1f4; }
+        main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+        iframe { width: 100%; min-height: 320px; border: 0; }
+    </style>
+</head>
+<body>
+    <!--
+        Тестовая страница-хозяин: то же, что выводит шорткод [ddc_tickets] на сайте.
+        Открывать с другого origin, чем витрина, например:
+            python3 -m http.server 18091 --directory client/ticket-storefront/embed-test
+            http://localhost:18091/host.html?storefront=http://localhost:18081&event=<slug>&lang=nl
+        Origin этой страницы должен быть в TICKETING_FRAME_ANCESTORS.
+    -->
+    <header><h1>Site header</h1></header>
+    <main>
+        <p>Concert description lives here, above the storefront.</p>
+        <div id="mount"></div>
+    </main>
+    <footer>Site footer</footer>
+    <script>
+        (function () {
+            var query = new URLSearchParams(window.location.search);
+            var storefront = (query.get('storefront') || '').replace(/\/+$/, '');
+            if (!/^https?:\/\/[a-z0-9.:-]+$/i.test(storefront)) return;
+            var frame = document.createElement('iframe');
+            frame.setAttribute('data-ddc-tickets', '');
+            frame.title = 'Tickets';
+            frame.src = storefront + '/tickets/?event=' + encodeURIComponent(query.get('event') || '')
+                + '&lang=' + encodeURIComponent(query.get('lang') || 'nl');
+            document.getElementById('mount').appendChild(frame);
+            var script = document.createElement('script');
+            script.src = storefront + '/tickets/embed.js';
+            document.body.appendChild(script);
+        })();
+    </script>
+</body>
+</html>
