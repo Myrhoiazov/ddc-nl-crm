@@ -86,7 +86,12 @@ rsync -az --delete \
     "$DEPLOY_HOST:$REMOTE_PATH/"
 
 echo "==> Проверяем .env на сервере (docker compose читает $REMOTE_PATH/.env)"
-ssh "$DEPLOY_HOST" "test -f '$REMOTE_PATH/.env'" || {
+# rsync has just copied the mode of the local project directory (755) onto the server. The
+# server is shared with other projects and their deploy users, so the directory is closed to
+# everyone but its owner and group. Only the directory itself: file modes inside stay as
+# they are, because the images are built from them. Done in this same SSH call on purpose:
+# the server rate-limits new SSH connections.
+ssh "$DEPLOY_HOST" "chmod o-rwx '$REMOTE_PATH'; test -f '$REMOTE_PATH/.env'" || {
     echo "На сервере отсутствует $REMOTE_PATH/.env — скопируйте .env.example и заполните"
     echo "реальными production-секретами."
     exit 1
